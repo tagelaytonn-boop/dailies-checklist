@@ -67,14 +67,14 @@
 
     .neighbor-card { margin-top: 18px; }
 
-    .neighbor-panel > summary {
+    .collapsible-panel > summary {
       cursor: pointer;
       list-style: none;
     }
 
-    .neighbor-panel > summary::-webkit-details-marker { display: none; }
+    .collapsible-panel > summary::-webkit-details-marker { display: none; }
 
-    .neighbor-panel > summary::after {
+    .collapsible-panel > summary::after {
       width: 9px;
       height: 9px;
       flex: 0 0 auto;
@@ -85,11 +85,11 @@
       transition: transform .18s ease;
     }
 
-    .neighbor-panel[open] > summary::after {
+    .collapsible-panel[open] > summary::after {
       transform: rotate(225deg) translate(-2px, -1px);
     }
 
-    .neighbor-panel > summary:focus-visible {
+    .collapsible-panel > summary:focus-visible {
       outline: 3px solid #a7c7aa;
       outline-offset: -5px;
     }
@@ -133,26 +133,6 @@
       min-height: 116px;
       padding: 8px 24px;
     }
-
-    .section-actions {
-      display: flex;
-      justify-content: flex-end;
-      padding: 10px 24px 0;
-    }
-
-    .collapse-sections {
-      padding: 7px 10px;
-      border: 1px solid #dfe1da;
-      border-radius: 9px;
-      background: #fff;
-      color: #555b53;
-      font: inherit;
-      font-size: .78rem;
-      font-weight: 650;
-      cursor: pointer;
-    }
-
-    .collapse-sections:hover { background: #f4f3ef; }
 
     .section {
       border-bottom: 1px solid var(--line);
@@ -490,7 +470,6 @@
     @media (max-width: 480px) {
       body { padding: 32px 15px; }
       .card-head { padding: 19px 18px; }
-      .section-actions { padding-right: 18px; padding-left: 18px; }
       .sections { padding-right: 18px; padding-left: 18px; }
       .add-form { padding: 15px 18px 18px; }
     }
@@ -503,28 +482,27 @@
     <p class="reset-note">Reset at 6am</p>
 
     <section class="card" aria-label="Daily checklist">
-      <header class="card-head">
-        <div>
-          <p class="date" id="today"></p>
-          <p class="reset-note">Progress resets at 6:00 a.m. local time</p>
-        </div>
-        <span class="count" id="count" aria-live="polite"></span>
-      </header>
-      <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress"></div></div>
-      <div class="section-actions">
-        <button class="collapse-sections" id="collapse-sections" type="button" aria-label="Collapse all checklist categories">Collapse all</button>
-      </div>
-      <div class="sections" id="items"></div>
-      <form class="add-form" id="add-form">
-        <label for="new-item" class="visually-hidden">Add a checklist item</label>
-        <input class="add-input" id="new-item" name="item" type="text" maxlength="120" placeholder="Add an item…" autocomplete="off" required>
-        <label for="new-section" class="visually-hidden">Choose a section</label>
-        <select class="section-select" id="new-section" name="section"></select>
-        <button class="add-button" type="submit">Add item</button>
-      </form>
+      <details class="daily-panel collapsible-panel" open>
+        <summary class="card-head">
+          <div>
+            <p class="date" id="today"></p>
+            <p class="reset-note">Progress resets at 6:00 a.m. local time</p>
+          </div>
+          <span class="count" id="count" aria-live="polite"></span>
+        </summary>
+        <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress"></div></div>
+        <div class="sections" id="items"></div>
+        <form class="add-form" id="add-form">
+          <label for="new-item" class="visually-hidden">Add a checklist item</label>
+          <input class="add-input" id="new-item" name="item" type="text" maxlength="120" placeholder="Add an item…" autocomplete="off" required>
+          <label for="new-section" class="visually-hidden">Choose a section</label>
+          <select class="section-select" id="new-section" name="section"></select>
+          <button class="add-button" type="submit">Add item</button>
+        </form>
+      </details>
     </section>
     <section class="card neighbor-card" aria-label="Neighbors settled">
-      <details class="neighbor-panel" open>
+      <details class="neighbor-panel collapsible-panel" open>
         <summary class="card-head">
           <div>
             <p class="date">Neighbors settled</p>
@@ -708,7 +686,6 @@
         Neighbor: "Up to 11 neighbors total. Some special activities are locked behind bond level."
       };
       const itemsElement = document.querySelector("#items");
-      const collapseSectionsButton = document.querySelector("#collapse-sections");
       const neighborsElement = document.querySelector("#neighbors");
       const todayElement = document.querySelector("#today");
       const countElement = document.querySelector("#count");
@@ -889,13 +866,6 @@
       function saveProgress() {
         localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
       }
-
-      collapseSectionsButton.addEventListener("click", () => {
-        for (const dropdown of itemsElement.querySelectorAll("details.section")) {
-          dropdown.open = false;
-          expandedSections.delete(dropdown.dataset.section);
-        }
-      });
 
       function isDailyTaskAvailable(item) {
         return !item.neighborName

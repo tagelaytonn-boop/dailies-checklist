@@ -235,9 +235,9 @@
 
     .neighbor-name-group {
       display: grid;
-      grid-template-columns: minmax(0, 90px) 20px;
+      grid-template-columns: 20px minmax(0, 1fr);
       align-items: center;
-      column-gap: 6px;
+      column-gap: 8px;
     }
 
     .neighbor-check-placeholder {
@@ -1013,9 +1013,9 @@
                 checkmark.textContent = "✓";
                 completeText.className = "visually-hidden";
                 completeText.textContent = "All available tasks complete";
-                neighborNameGroup.append(neighborTitle, checkmark, completeText);
+                neighborNameGroup.append(checkmark, neighborTitle, completeText);
               } else {
-                neighborNameGroup.append(neighborTitle, checkmark);
+                neighborNameGroup.append(checkmark, neighborTitle);
               }
               neighborSummary.append(neighborNameGroup, neighborCount);
               neighborContent.className = "section-items";

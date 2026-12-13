@@ -580,12 +580,21 @@
       const DAILY_NEIGHBOR_ITEMS = NEIGHBOR_NAMES.flatMap((name, index) =>
         NEIGHBOR_DAILY_ACTIONS.map(([defaultText, action]) => {
           const isYunguoCrops = name === "Yunguo" && action === "activity";
+          const isIsakiBrawl = name === "Isaki" && action === "activity";
           return {
-            id: isYunguoCrops ? "neighbor-daily-1-crops" : `neighbor-daily-${index + 1}-${action}`,
+            id: isYunguoCrops
+              ? "neighbor-daily-1-crops"
+              : isIsakiBrawl
+                ? "neighbor-daily-2-brawl"
+                : `neighbor-daily-${index + 1}-${action}`,
             section: "Neighbor",
-            text: isYunguoCrops ? "Yunguo's Crops" : defaultText,
+            text: isYunguoCrops
+              ? "Yunguo's Crops"
+              : isIsakiBrawl
+                ? "Epic Beetle Brawl"
+                : defaultText,
             neighborName: name,
-            ...(isYunguoCrops ? { requiredBondLevel: 8 } : {})
+            ...(isYunguoCrops || isIsakiBrawl ? { requiredBondLevel: 8 } : {})
           };
         })
       );
@@ -596,6 +605,7 @@
       ]);
       const ITEMS_MIGRATION_KEY = "daily-checklist:v1:migration:per-neighbor-tasks";
       const YUNGUO_CROPS_MIGRATION_KEY = "daily-checklist:v1:migration:yunguo-crops";
+      const ISAKI_BRAWL_MIGRATION_KEY = "daily-checklist:v1:migration:isaki-brawl";
       const DEFAULT_CHECKLIST_ITEMS = [
         ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
         ...DAILY_NEIGHBOR_ITEMS
@@ -629,6 +639,7 @@
         if (raw === null) {
           localStorage.setItem(ITEMS_MIGRATION_KEY, "true");
           localStorage.setItem(YUNGUO_CROPS_MIGRATION_KEY, "true");
+          localStorage.setItem(ISAKI_BRAWL_MIGRATION_KEY, "true");
           return [...DEFAULT_CHECKLIST_ITEMS];
         }
         const stored = JSON.parse(raw);
@@ -641,15 +652,21 @@
             || LEGACY_NEIGHBOR_TASKS.get(item.id) !== item.text)
           .map(item => ({
             ...item,
-            id: item.id === "neighbor-daily-1-activity"
-              ? "neighbor-daily-1-crops"
-              : item.id,
-            text: item.id === "neighbor-daily-1-activity"
-              ? "Yunguo's Crops"
-              : item.text,
-            requiredBondLevel: item.id === "neighbor-daily-1-activity"
+            id: item.id === "neighbor-daily-2-activity"
+              ? "neighbor-daily-2-brawl"
+              : item.id === "neighbor-daily-1-activity"
+                ? "neighbor-daily-1-crops"
+                : item.id,
+            text: item.id === "neighbor-daily-2-activity"
+              ? "Epic Beetle Brawl"
+              : item.id === "neighbor-daily-1-activity"
+                ? "Yunguo's Crops"
+                : item.text,
+            requiredBondLevel: item.id === "neighbor-daily-2-activity"
               ? 8
-              : item.requiredBondLevel,
+              : item.id === "neighbor-daily-1-activity"
+                ? 8
+                : item.requiredBondLevel,
             section: SECTIONS.includes(item.section) ? item.section : "Most Important"
           }));
         if (localStorage.getItem(ITEMS_MIGRATION_KEY) !== "true") {
@@ -662,6 +679,10 @@
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
           localStorage.setItem(YUNGUO_CROPS_MIGRATION_KEY, "true");
         }
+        if (localStorage.getItem(ISAKI_BRAWL_MIGRATION_KEY) !== "true") {
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(ISAKI_BRAWL_MIGRATION_KEY, "true");
+        }
         return loadedItems;
       }
 
@@ -672,6 +693,10 @@
       let checked = savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
         ? savedProgress.checked.filter(id => typeof id === "string" && itemIds.has(id))
         : [];
+      if (savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
+        && savedProgress.checked.some(id => typeof id !== "string" || !itemIds.has(id))) {
+        localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
+      }
       const savedNeighbors = JSON.parse(localStorage.getItem(NEIGHBORS_KEY) || "null");
       let settledNeighbors = Array.isArray(savedNeighbors)
         ? savedNeighbors.filter(name => NEIGHBOR_NAMES.includes(name))

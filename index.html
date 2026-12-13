@@ -68,6 +68,7 @@
 
     .profile-controls {
       display: flex;
+      flex-wrap: wrap;
       gap: 10px;
       margin: 18px 0 24px;
     }
@@ -83,8 +84,23 @@
       font-size: .9rem;
     }
 
-    .profile-select { flex: 0 0 auto; max-width: 45%; }
-    .profile-name { flex: 1; }
+    .profile-select, .profile-name { flex: 1 1 180px; }
+
+    .delete-profile-button {
+      flex: 0 0 auto;
+      padding: 0 14px;
+      border: 1px solid #e6c9c5;
+      border-radius: 10px;
+      background: #fff;
+      color: #963d34;
+      font: inherit;
+      font-size: .88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .delete-profile-button:hover:not(:disabled) { background: #fff4f2; }
+    .delete-profile-button:disabled { opacity: .5; cursor: not-allowed; }
 
     .card {
       overflow: hidden;
@@ -567,6 +583,7 @@
       <label class="visually-hidden" for="profile-name">Name</label>
       <input class="profile-name" id="profile-name" type="text" maxlength="60" placeholder="Enter a name" autocomplete="off">
       <button class="add-button" id="add-profile" type="button">Add another checklist</button>
+      <button class="delete-profile-button" id="delete-profile" type="button">Delete checklist</button>
     </div>
 
     <section class="card" aria-label="Daily checklist">
@@ -802,6 +819,7 @@
       const profileSelect = document.querySelector("#profile-select");
       const profileNameInput = document.querySelector("#profile-name");
       const addProfileButton = document.querySelector("#add-profile");
+      const deleteProfileButton = document.querySelector("#delete-profile");
       const itemsElement = document.querySelector("#items");
       const neighborsElement = document.querySelector("#neighbors");
       const todayElement = document.querySelector("#today");
@@ -1026,7 +1044,7 @@
         const savedBondLevels = profile.bondLevels;
         neighborBondLevels = savedBondLevels && typeof savedBondLevels === "object" && !Array.isArray(savedBondLevels)
           ? Object.fromEntries(Object.entries(savedBondLevels).filter(([name, level]) =>
-            NEIGHBOR_NAMES.includes(name) && Number.isInteger(level) && level >= 1 && level <= 8
+            NEIGHBOR_NAMES.includes(name) && Number.isInteger(level) && level >= 0 && level <= 8
           ))
           : {};
         expandedSections = new Set(["Most Important"]);
@@ -1054,6 +1072,7 @@
           profileSelect.append(option);
         }
         profileSelect.value = selectedProfileId;
+        deleteProfileButton.disabled = profiles.length <= 1;
       }
 
       function createNeighborName(name, title) {
@@ -1111,6 +1130,16 @@
         activateProfile(profile);
         render();
         profileNameInput.focus();
+      });
+
+      deleteProfileButton.addEventListener("click", () => {
+        if (profiles.length <= 1) return;
+        const name = typeof activeProfile.name === "string" ? activeProfile.name.trim() : "";
+        const label = name ? `${name}'s checklist` : "this checklist";
+        if (!window.confirm(`Delete ${label}? Its saved progress and custom tasks will be permanently removed.`)) return;
+        profiles = profiles.filter(profile => profile.id !== activeProfile.id);
+        activateProfile(profiles[0]);
+        render();
       });
 
       function isDailyTaskAvailable(item) {
@@ -1343,12 +1372,12 @@
           bondLevelLabel.textContent = "Bond Level:";
           bondLevel.className = "bond-level";
           bondLevel.type = "number";
-          bondLevel.min = "1";
+          bondLevel.min = "0";
           bondLevel.max = "8";
           bondLevel.step = "1";
-          bondLevel.placeholder = "1–8";
+          bondLevel.placeholder = "0–8";
           bondLevel.value = neighborBondLevels[name] ?? "";
-          bondLevel.setAttribute("aria-label", `Bond level for ${name} (1 to 8)`);
+          bondLevel.setAttribute("aria-label", `Bond level for ${name} (0 to 8)`);
           bondLevelControl.className = "bond-level-control";
           bondLevelControl.append(bondLevelLabel, bondLevel);
 
@@ -1365,10 +1394,10 @@
             const value = bondLevel.valueAsNumber;
             if (bondLevel.value === "") {
               delete neighborBondLevels[name];
-            } else if (bondLevel.validity.valid && Number.isInteger(value) && value >= 1 && value <= 8) {
+            } else if (bondLevel.validity.valid && Number.isInteger(value) && value >= 0 && value <= 8) {
               neighborBondLevels[name] = value;
             } else {
-              bondLevel.setCustomValidity("Enter a whole number from 1 to 8.");
+              bondLevel.setCustomValidity("Enter a whole number from 0 to 8.");
               bondLevel.reportValidity();
               bondLevel.value = neighborBondLevels[name] ?? "";
               bondLevel.setCustomValidity("");

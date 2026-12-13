@@ -578,12 +578,16 @@
         ["Do special activity with", "activity"]
       ];
       const DAILY_NEIGHBOR_ITEMS = NEIGHBOR_NAMES.flatMap((name, index) =>
-        NEIGHBOR_DAILY_ACTIONS.map(([text, action]) => ({
-          id: `neighbor-daily-${index + 1}-${action}`,
-          section: "Neighbor",
-          text,
-          neighborName: name
-        }))
+        NEIGHBOR_DAILY_ACTIONS.map(([defaultText, action]) => {
+          const isYunguoCrops = name === "Yunguo" && action === "activity";
+          return {
+            id: isYunguoCrops ? "neighbor-daily-1-crops" : `neighbor-daily-${index + 1}-${action}`,
+            section: "Neighbor",
+            text: isYunguoCrops ? "Yunguo's Crops" : defaultText,
+            neighborName: name,
+            ...(isYunguoCrops ? { requiredBondLevel: 8 } : {})
+          };
+        })
       );
       const LEGACY_NEIGHBOR_TASKS = new Map([
         ["daily-18", "Talk to Neighbors"],
@@ -591,6 +595,7 @@
         ["daily-20", "Do Neighbor's special activity"]
       ]);
       const ITEMS_MIGRATION_KEY = "daily-checklist:v1:migration:per-neighbor-tasks";
+      const YUNGUO_CROPS_MIGRATION_KEY = "daily-checklist:v1:migration:yunguo-crops";
       const DEFAULT_CHECKLIST_ITEMS = [
         ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
         ...DAILY_NEIGHBOR_ITEMS
@@ -623,6 +628,7 @@
         const raw = localStorage.getItem(ITEMS_KEY);
         if (raw === null) {
           localStorage.setItem(ITEMS_MIGRATION_KEY, "true");
+          localStorage.setItem(YUNGUO_CROPS_MIGRATION_KEY, "true");
           return [...DEFAULT_CHECKLIST_ITEMS];
         }
         const stored = JSON.parse(raw);
@@ -635,6 +641,15 @@
             || LEGACY_NEIGHBOR_TASKS.get(item.id) !== item.text)
           .map(item => ({
             ...item,
+            id: item.id === "neighbor-daily-1-activity"
+              ? "neighbor-daily-1-crops"
+              : item.id,
+            text: item.id === "neighbor-daily-1-activity"
+              ? "Yunguo's Crops"
+              : item.text,
+            requiredBondLevel: item.id === "neighbor-daily-1-activity"
+              ? 8
+              : item.requiredBondLevel,
             section: SECTIONS.includes(item.section) ? item.section : "Most Important"
           }));
         if (localStorage.getItem(ITEMS_MIGRATION_KEY) !== "true") {
@@ -642,6 +657,10 @@
           loadedItems.push(...DAILY_NEIGHBOR_ITEMS.filter(item => !itemIds.has(item.id)));
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
           localStorage.setItem(ITEMS_MIGRATION_KEY, "true");
+        }
+        if (localStorage.getItem(YUNGUO_CROPS_MIGRATION_KEY) !== "true") {
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(YUNGUO_CROPS_MIGRATION_KEY, "true");
         }
         return loadedItems;
       }
@@ -678,7 +697,8 @@
       }
 
       function isDailyTaskAvailable(item) {
-        return !item.neighborName || (neighborBondLevels[item.neighborName] ?? 0) >= 2;
+        return !item.neighborName
+          || (neighborBondLevels[item.neighborName] ?? 0) >= (item.requiredBondLevel ?? 2);
       }
 
       function appendChecklistItem(item, content, neighborName = null) {
@@ -688,7 +708,9 @@
         const skip = document.createElement("button");
         const remove = document.createElement("button");
         const done = checked.includes(item.id);
-        const itemDescription = neighborName ? `${item.text} ${neighborName}` : item.text;
+        const itemDescription = neighborName && !item.text.includes(neighborName)
+          ? `${item.text} ${neighborName}`
+          : item.text;
 
         row.className = done ? "item is-done" : "item";
         checkbox.type = "checkbox";

@@ -290,6 +290,18 @@
       column-gap: 8px;
     }
 
+    .neighbor-title-with-avatar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .neighbor-avatar {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
     .checkmark-placeholder {
       width: 20px;
       height: 20px;
@@ -1202,6 +1214,7 @@
               const neighborDropdown = document.createElement("details");
               const neighborSummary = document.createElement("summary");
               const neighborNameGroup = document.createElement("span");
+              const neighborTitleGroup = document.createElement("span");
               const neighborTitle = document.createElement("span");
               const checkmark = document.createElement("span");
               const neighborCount = document.createElement("span");
@@ -1219,6 +1232,16 @@
               neighborDropdown.open = expandedNeighbors.has(name);
               neighborNameGroup.className = "neighbor-name-group";
               neighborTitle.textContent = name;
+              if (name === "Yunguo") {
+                const avatar = document.createElement("img");
+                neighborTitleGroup.className = "neighbor-title-with-avatar";
+                avatar.className = "neighbor-avatar";
+                avatar.src = "assets/yunguo.png";
+                avatar.alt = "Yunguo";
+                neighborTitleGroup.append(neighborTitle, avatar);
+              } else {
+                neighborTitleGroup.append(neighborTitle);
+              }
               neighborCount.className = "neighbor-daily-count";
               neighborCount.textContent = `${neighborCompleted} / ${neighborItems.length}`;
               checkmark.className = isNeighborComplete ? "section-check" : "checkmark-placeholder";
@@ -1228,9 +1251,9 @@
                 checkmark.textContent = "✓";
                 completeText.className = "visually-hidden";
                 completeText.textContent = "All available tasks complete";
-                neighborNameGroup.append(checkmark, neighborTitle, completeText);
+                neighborNameGroup.append(checkmark, neighborTitleGroup, completeText);
               } else {
-                neighborNameGroup.append(checkmark, neighborTitle);
+                neighborNameGroup.append(checkmark, neighborTitleGroup);
               }
               neighborSummary.append(neighborNameGroup, neighborCount);
               neighborContent.className = "section-items";

@@ -246,6 +246,30 @@
       cursor: pointer;
     }
 
+    .neighbor-item input[type="checkbox"] {
+      appearance: none;
+      display: grid;
+      place-content: center;
+      border: 1px solid #b9beb5;
+      border-radius: 4px;
+      background: #fff;
+      color: #fff;
+    }
+
+    .neighbor-item input[type="checkbox"]:checked {
+      border-color: var(--green);
+      background: var(--green);
+    }
+
+    .neighbor-item input[type="checkbox"]:checked::after {
+      width: 5px;
+      height: 9px;
+      border: solid currentColor;
+      border-width: 0 2px 2px 0;
+      content: "";
+      transform: rotate(45deg) translate(-1px, -1px);
+    }
+
     .bond-level {
       width: 70px;
       height: 36px;

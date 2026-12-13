@@ -205,6 +205,59 @@
       border-radius: 4px;
     }
 
+    .neighbor-daily {
+      border-bottom: 1px solid #f0f0ec;
+    }
+
+    .neighbor-daily:last-child { border-bottom: 0; }
+
+    .neighbor-daily > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 0;
+      color: #555b53;
+      font-size: .88rem;
+      font-weight: 650;
+      letter-spacing: 0;
+      text-transform: none;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .neighbor-daily-count {
+      color: var(--muted);
+      font-size: .75rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .neighbor-daily > summary::-webkit-details-marker { display: none; }
+
+    .neighbor-daily > summary::after {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      content: "";
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform .18s ease;
+    }
+
+    .neighbor-daily[open] > summary::after {
+      transform: rotate(225deg) translate(-2px, -1px);
+    }
+
+    .neighbor-daily > summary:focus-visible {
+      outline: 3px solid #a7c7aa;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    .neighbor-daily .section-items { padding-left: 12px; }
+
     .section-note {
       display: block;
       margin-top: 4px;
@@ -519,6 +572,29 @@
         section,
         text
       }));
+      const NEIGHBOR_DAILY_ACTIONS = [
+        ["Talk to", "talk"],
+        ["Give a gift to", "gift"],
+        ["Do special activity with", "activity"]
+      ];
+      const DAILY_NEIGHBOR_ITEMS = NEIGHBOR_NAMES.flatMap((name, index) =>
+        NEIGHBOR_DAILY_ACTIONS.map(([text, action]) => ({
+          id: `neighbor-daily-${index + 1}-${action}`,
+          section: "Neighbor",
+          text,
+          neighborName: name
+        }))
+      );
+      const LEGACY_NEIGHBOR_TASKS = new Map([
+        ["daily-18", "Talk to Neighbors"],
+        ["daily-19", "Give Neighbors gifts"],
+        ["daily-20", "Do Neighbor's special activity"]
+      ]);
+      const ITEMS_MIGRATION_KEY = "daily-checklist:v1:migration:per-neighbor-tasks";
+      const DEFAULT_CHECKLIST_ITEMS = [
+        ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
+        ...DAILY_NEIGHBOR_ITEMS
+      ];
       const SECTION_NOTES = {
         Neighbor: "Up to 11 neighbors total. Some special activities are locked behind bond level."
       };
@@ -543,24 +619,29 @@
         return `${adjusted.getFullYear()}-${String(adjusted.getMonth() + 1).padStart(2, "0")}-${String(adjusted.getDate()).padStart(2, "0")}`;
       }
 
-      let legacyNeighborItems = [];
-
       function loadItems() {
         const raw = localStorage.getItem(ITEMS_KEY);
-        if (raw === null) return [...DEFAULT_ITEMS];
+        if (raw === null) {
+          localStorage.setItem(ITEMS_MIGRATION_KEY, "true");
+          return [...DEFAULT_CHECKLIST_ITEMS];
+        }
         const stored = JSON.parse(raw);
         const validItems = Array.isArray(stored)
           ? stored.filter(item => item && typeof item.id === "string" && typeof item.text === "string")
           : [];
-        legacyNeighborItems = validItems.filter(item => item.section === "Neighbors settled");
         const loadedItems = validItems
           .filter(item => item.section !== "Neighbors settled")
+          .filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)
+            || LEGACY_NEIGHBOR_TASKS.get(item.id) !== item.text)
           .map(item => ({
             ...item,
             section: SECTIONS.includes(item.section) ? item.section : "Most Important"
           }));
-        if (legacyNeighborItems.length > 0) {
+        if (localStorage.getItem(ITEMS_MIGRATION_KEY) !== "true") {
+          const itemIds = new Set(loadedItems.map(item => item.id));
+          loadedItems.push(...DAILY_NEIGHBOR_ITEMS.filter(item => !itemIds.has(item.id)));
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(ITEMS_MIGRATION_KEY, "true");
         }
         return loadedItems;
       }
@@ -568,15 +649,14 @@
       let items = loadItems();
       let activeDate = checklistDate();
       const savedProgress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
+      const itemIds = new Set(items.map(item => item.id));
       let checked = savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
-        ? savedProgress.checked.filter(id => typeof id === "string")
+        ? savedProgress.checked.filter(id => typeof id === "string" && itemIds.has(id))
         : [];
       const savedNeighbors = JSON.parse(localStorage.getItem(NEIGHBORS_KEY) || "null");
       let settledNeighbors = Array.isArray(savedNeighbors)
         ? savedNeighbors.filter(name => NEIGHBOR_NAMES.includes(name))
-        : [...new Set(legacyNeighborItems
-          .filter(item => checked.includes(item.id) && NEIGHBOR_NAMES.includes(item.text))
-          .map(item => item.text))];
+        : [];
       if (!Array.isArray(savedNeighbors)) {
         localStorage.setItem(NEIGHBORS_KEY, JSON.stringify(settledNeighbors));
       }
@@ -587,6 +667,7 @@
         ))
         : {};
       let expandedSections = new Set(["Most Important"]);
+      let expandedNeighbors = new Set();
 
       function saveItems() {
         localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
@@ -596,12 +677,67 @@
         localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
       }
 
+      function appendChecklistItem(item, content, neighborName = null) {
+        const row = document.createElement("li");
+        const checkbox = document.createElement("input");
+        const label = document.createElement("label");
+        const skip = document.createElement("button");
+        const remove = document.createElement("button");
+        const done = checked.includes(item.id);
+        const itemDescription = neighborName ? `${item.text} ${neighborName}` : item.text;
+
+        row.className = done ? "item is-done" : "item";
+        checkbox.type = "checkbox";
+        checkbox.id = `check-${item.id}`;
+        checkbox.checked = done;
+        checkbox.setAttribute("aria-label", itemDescription);
+        label.htmlFor = checkbox.id;
+        label.textContent = item.text;
+        skip.className = "skip";
+        skip.type = "button";
+        skip.textContent = "Skip";
+        skip.setAttribute("aria-label", `Skip ${itemDescription}`);
+        remove.className = "remove";
+        remove.type = "button";
+        remove.textContent = "×";
+        remove.setAttribute("aria-label", `Remove ${itemDescription}`);
+
+        checkbox.addEventListener("change", () => {
+          checked = checkbox.checked
+            ? [...checked, item.id]
+            : checked.filter(id => id !== item.id);
+          saveProgress();
+          render();
+        });
+        skip.addEventListener("click", () => {
+          if (!checked.includes(item.id)) {
+            checked = [...checked, item.id];
+            saveProgress();
+            render();
+          }
+        });
+        remove.addEventListener("click", () => {
+          items = items.filter(candidate => candidate.id !== item.id);
+          checked = checked.filter(id => id !== item.id);
+          saveItems();
+          saveProgress();
+          render();
+        });
+
+        row.append(checkbox, label, skip, remove);
+        content.append(row);
+      }
+
       function render(openSection = null) {
         const now = new Date();
         todayElement.textContent = dateFormatter.format(now);
         for (const dropdown of itemsElement.querySelectorAll("details.section")) {
           if (dropdown.open) expandedSections.add(dropdown.dataset.section);
           else expandedSections.delete(dropdown.dataset.section);
+        }
+        for (const dropdown of itemsElement.querySelectorAll("details.neighbor-daily")) {
+          if (dropdown.open) expandedNeighbors.add(dropdown.dataset.neighbor);
+          else expandedNeighbors.delete(dropdown.dataset.neighbor);
         }
         if (openSection) expandedSections.add(openSection);
         itemsElement.replaceChildren();
@@ -655,54 +791,40 @@
             content.append(empty);
           }
 
-          for (const item of sectionItems) {
-            const row = document.createElement("li");
-            const checkbox = document.createElement("input");
-            const label = document.createElement("label");
-            const skip = document.createElement("button");
-            const remove = document.createElement("button");
-            const done = checked.includes(item.id);
+          if (section === "Neighbor") {
+            for (const name of NEIGHBOR_NAMES) {
+              const row = document.createElement("li");
+              const neighborDropdown = document.createElement("details");
+              const neighborSummary = document.createElement("summary");
+              const neighborTitle = document.createElement("span");
+              const neighborCount = document.createElement("span");
+              const neighborContent = document.createElement("ul");
+              const neighborItems = sectionItems.filter(item => item.neighborName === name);
+              const neighborCompleted = neighborItems.filter(item => checked.includes(item.id)).length;
 
-            row.className = done ? "item is-done" : "item";
-            checkbox.type = "checkbox";
-            checkbox.id = `check-${item.id}`;
-            checkbox.checked = done;
-            checkbox.setAttribute("aria-label", item.text);
-            label.htmlFor = checkbox.id;
-            label.textContent = item.text;
-            skip.className = "skip";
-            skip.type = "button";
-            skip.textContent = "Skip";
-            skip.setAttribute("aria-label", `Skip ${item.text}`);
-            remove.className = "remove";
-            remove.type = "button";
-            remove.textContent = "×";
-            remove.setAttribute("aria-label", `Remove ${item.text}`);
-
-            checkbox.addEventListener("change", () => {
-              checked = checkbox.checked
-                ? [...checked, item.id]
-                : checked.filter(id => id !== item.id);
-              saveProgress();
-              render();
-            });
-            skip.addEventListener("click", () => {
-              if (!checked.includes(item.id)) {
-                checked = [...checked, item.id];
-                saveProgress();
-                render();
+              row.className = "neighbor-daily-row";
+              neighborDropdown.className = "neighbor-daily";
+              neighborDropdown.dataset.neighbor = name;
+              neighborDropdown.open = expandedNeighbors.has(name);
+              neighborTitle.textContent = name;
+              neighborCount.className = "neighbor-daily-count";
+              neighborCount.textContent = `${neighborCompleted} / ${neighborItems.length}`;
+              neighborSummary.append(neighborTitle, neighborCount);
+              neighborContent.className = "section-items";
+              for (const item of neighborItems) {
+                appendChecklistItem(item, neighborContent, name);
               }
-            });
-            remove.addEventListener("click", () => {
-              items = items.filter(candidate => candidate.id !== item.id);
-              checked = checked.filter(id => id !== item.id);
-              saveItems();
-              saveProgress();
-              render();
-            });
-
-            row.append(checkbox, label, skip, remove);
-            content.append(row);
+              neighborDropdown.addEventListener("toggle", () => {
+                if (neighborDropdown.open) expandedNeighbors.add(name);
+                else expandedNeighbors.delete(name);
+              });
+              neighborDropdown.append(neighborSummary, neighborContent);
+              row.append(neighborDropdown);
+              content.append(row);
+            }
+          }
+          for (const item of sectionItems.filter(item => !item.neighborName)) {
+            appendChecklistItem(item, content);
           }
 
           dropdown.addEventListener("toggle", () => {

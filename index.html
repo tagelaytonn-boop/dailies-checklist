@@ -582,12 +582,14 @@
         ["Co-op", "Leave welcome gift"],
         ["Co-op", "Pick up welcome gift as an alt"],
         ["Co-op", "Leave visitor gifts as an alt"],
-        ["Co-op", "Have alts water your hybrid flower parents (x/4)"]
+        ["Co-op", "Have alts water your hybrid flower parents (x/4)"],
+        ["Gathering", "Pick Up Drifting Star"]
       ].map(([section, text], index) => ({
         id: `daily-${index + 1}`,
         section,
         text
       }));
+      const DRIFTING_STAR_ITEM = DEFAULT_ITEMS.find(item => item.text === "Pick Up Drifting Star");
       const NEIGHBOR_DAILY_ACTIONS = [
         ["Talk to", "talk"],
         ["Give a gift to", "gift"],
@@ -672,6 +674,7 @@
       const NO_SPECIAL_ACTIVITY_MIGRATION_KEY = "daily-checklist:v1:migration:remove-locked-activities";
       const TIKA_WEEDING_MIGRATION_KEY = "daily-checklist:v1:migration:tika-weeding";
       const HARPENO_QUIZ_MIGRATION_KEY = "daily-checklist:v1:migration:harpeno-quiz";
+      const DRIFTING_STAR_MIGRATION_KEY = "daily-checklist:v1:migration:drifting-star";
       const DEFAULT_CHECKLIST_ITEMS = [
         ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
         ...DAILY_NEIGHBOR_ITEMS
@@ -713,6 +716,7 @@
           localStorage.setItem(NO_SPECIAL_ACTIVITY_MIGRATION_KEY, "true");
           localStorage.setItem(TIKA_WEEDING_MIGRATION_KEY, "true");
           localStorage.setItem(HARPENO_QUIZ_MIGRATION_KEY, "true");
+          localStorage.setItem(DRIFTING_STAR_MIGRATION_KEY, "true");
           return [...DEFAULT_CHECKLIST_ITEMS];
         }
         const stored = JSON.parse(raw);
@@ -814,6 +818,13 @@
         if (localStorage.getItem(HARPENO_QUIZ_MIGRATION_KEY) !== "true") {
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
           localStorage.setItem(HARPENO_QUIZ_MIGRATION_KEY, "true");
+        }
+        if (localStorage.getItem(DRIFTING_STAR_MIGRATION_KEY) !== "true") {
+          if (!loadedItems.some(item => item.id === DRIFTING_STAR_ITEM.id)) {
+            loadedItems.push(DRIFTING_STAR_ITEM);
+          }
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(DRIFTING_STAR_MIGRATION_KEY, "true");
         }
         return loadedItems;
       }

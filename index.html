@@ -57,6 +57,26 @@
       line-height: 1.6;
     }
 
+    .profile-controls {
+      display: flex;
+      gap: 10px;
+      margin: 18px 0 24px;
+    }
+
+    .profile-select, .profile-name {
+      min-width: 0;
+      padding: 11px 13px;
+      border: 1px solid #dfe1da;
+      border-radius: 10px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      font-size: .9rem;
+    }
+
+    .profile-select { flex: 0 0 auto; max-width: 45%; }
+    .profile-name { flex: 1; }
+
     .card {
       overflow: hidden;
       border: 1px solid rgba(32, 35, 31, .07);
@@ -479,6 +499,11 @@
     }
     .add-button:hover { background: var(--green-dark); }
 
+    @media (max-width: 480px) {
+      .profile-controls { flex-wrap: wrap; }
+      .profile-select { flex: 1 1 100%; max-width: none; }
+    }
+
     .footnote {
       margin: 17px 4px 0;
       color: var(--muted);
@@ -499,8 +524,15 @@
 <body>
   <main>
     <p class="eyebrow">A fresh start, every day</p>
-    <h1>Dailies</h1>
+    <h1 id="page-title">Dailies</h1>
     <p class="reset-note">Reset at 6am</p>
+    <div class="profile-controls">
+      <label class="visually-hidden" for="profile-select">Choose a person's checklist</label>
+      <select class="profile-select" id="profile-select" aria-label="Choose a person's checklist"></select>
+      <label class="visually-hidden" for="profile-name">Name</label>
+      <input class="profile-name" id="profile-name" type="text" maxlength="60" placeholder="Enter a name" autocomplete="off">
+      <button class="add-button" id="add-profile" type="button">Add another checklist</button>
+    </div>
 
     <section class="card" aria-label="Daily checklist">
       <details class="daily-panel collapsible-panel" id="daily-panel" open>
@@ -562,6 +594,8 @@
       const PROGRESS_KEY = "daily-checklist:v1:progress";
       const NEIGHBORS_KEY = "daily-checklist:v1:settled-neighbors";
       const BOND_LEVELS_KEY = "daily-checklist:v1:neighbor-bond-levels";
+      const PROFILES_KEY = "daily-checklist:v1:profiles";
+      const ACTIVE_PROFILE_KEY = "daily-checklist:v1:active-profile";
       const SECTIONS = [
         "Most Important",
         "Gathering",
@@ -716,6 +750,10 @@
       const neighborPanel = document.querySelector("#neighbor-panel");
       const collapseDailyPanelButton = document.querySelector("#collapse-daily-panel");
       const collapseNeighborPanelButton = document.querySelector("#collapse-neighbor-panel");
+      const pageTitleElement = document.querySelector("#page-title");
+      const profileSelect = document.querySelector("#profile-select");
+      const profileNameInput = document.querySelector("#profile-name");
+      const addProfileButton = document.querySelector("#add-profile");
       const itemsElement = document.querySelector("#items");
       const neighborsElement = document.querySelector("#neighbors");
       const todayElement = document.querySelector("#today");
@@ -742,6 +780,17 @@
         const adjusted = new Date(date);
         adjusted.setHours(adjusted.getHours() - 6);
         return `${adjusted.getFullYear()}-${String(adjusted.getMonth() + 1).padStart(2, "0")}-${String(adjusted.getDate()).padStart(2, "0")}`;
+      }
+
+      function createProfile(name = "") {
+        return {
+          id: crypto.randomUUID(),
+          name,
+          items: DEFAULT_CHECKLIST_ITEMS.map(item => ({ ...item })),
+          progress: { date: checklistDate(), checked: [] },
+          settledNeighbors: [],
+          bondLevels: {}
+        };
       }
 
       function loadItems() {
@@ -870,40 +919,122 @@
         return loadedItems;
       }
 
-      let items = loadItems();
       let activeDate = checklistDate();
-      const savedProgress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
-      const itemIds = new Set(items.map(item => item.id));
-      let checked = savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
-        ? savedProgress.checked.filter(id => typeof id === "string" && itemIds.has(id))
-        : [];
-      if (savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
-        && savedProgress.checked.some(id => typeof id !== "string" || !itemIds.has(id))) {
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
+      let profiles = JSON.parse(localStorage.getItem(PROFILES_KEY) || "null");
+      if (!Array.isArray(profiles) || profiles.length === 0) {
+        const legacyItems = loadItems();
+        const legacyProgress = JSON.parse(localStorage.getItem(PROGRESS_KEY) || "null");
+        const legacyNeighbors = JSON.parse(localStorage.getItem(NEIGHBORS_KEY) || "null");
+        const legacyBondLevels = JSON.parse(localStorage.getItem(BOND_LEVELS_KEY) || "null");
+        profiles = [{
+          id: "default",
+          name: "",
+          items: legacyItems,
+          progress: legacyProgress,
+          settledNeighbors: Array.isArray(legacyNeighbors) ? legacyNeighbors : [],
+          bondLevels: legacyBondLevels && typeof legacyBondLevels === "object" && !Array.isArray(legacyBondLevels)
+            ? legacyBondLevels
+            : {}
+        }];
       }
-      const savedNeighbors = JSON.parse(localStorage.getItem(NEIGHBORS_KEY) || "null");
-      let settledNeighbors = Array.isArray(savedNeighbors)
-        ? savedNeighbors.filter(name => NEIGHBOR_NAMES.includes(name))
-        : [];
-      if (!Array.isArray(savedNeighbors)) {
-        localStorage.setItem(NEIGHBORS_KEY, JSON.stringify(settledNeighbors));
-      }
-      const savedBondLevels = JSON.parse(localStorage.getItem(BOND_LEVELS_KEY) || "null");
-      let neighborBondLevels = savedBondLevels && typeof savedBondLevels === "object" && !Array.isArray(savedBondLevels)
-        ? Object.fromEntries(Object.entries(savedBondLevels).filter(([name, level]) =>
-          NEIGHBOR_NAMES.includes(name) && Number.isInteger(level) && level >= 1 && level <= 8
-        ))
-        : {};
+      profiles = profiles.filter(profile => profile && typeof profile.id === "string");
+      if (profiles.length === 0) profiles = [createProfile()];
+      let selectedProfileId = localStorage.getItem(ACTIVE_PROFILE_KEY);
+      let activeProfile = profiles.find(profile => profile.id === selectedProfileId) || profiles[0];
+      let items = [];
+      let checked = [];
+      let settledNeighbors = [];
+      let neighborBondLevels = {};
       let expandedSections = new Set(["Most Important"]);
       let expandedNeighbors = new Set();
 
+      function activateProfile(profile) {
+        activeProfile = profile;
+        selectedProfileId = profile.id;
+        activeDate = checklistDate();
+        items = Array.isArray(profile.items)
+          ? profile.items.filter(item => item && typeof item.id === "string" && typeof item.text === "string")
+          : DEFAULT_CHECKLIST_ITEMS.map(item => ({ ...item }));
+        const itemIds = new Set(items.map(item => item.id));
+        const savedProgress = profile.progress;
+        checked = savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
+          ? savedProgress.checked.filter(id => typeof id === "string" && itemIds.has(id))
+          : [];
+        settledNeighbors = Array.isArray(profile.settledNeighbors)
+          ? profile.settledNeighbors.filter(name => NEIGHBOR_NAMES.includes(name))
+          : [];
+        const savedBondLevels = profile.bondLevels;
+        neighborBondLevels = savedBondLevels && typeof savedBondLevels === "object" && !Array.isArray(savedBondLevels)
+          ? Object.fromEntries(Object.entries(savedBondLevels).filter(([name, level]) =>
+            NEIGHBOR_NAMES.includes(name) && Number.isInteger(level) && level >= 1 && level <= 8
+          ))
+          : {};
+        expandedSections = new Set(["Most Important"]);
+        expandedNeighbors = new Set();
+        profileNameInput.value = typeof profile.name === "string" ? profile.name : "";
+        updateProfileTitle();
+        updateProfileOptions();
+        saveProfile();
+      }
+
+      function updateProfileTitle() {
+        const name = profileNameInput.value.trim();
+        const title = name ? `${name} Dailies` : "Dailies";
+        pageTitleElement.textContent = title;
+        document.title = title;
+      }
+
+      function updateProfileOptions() {
+        profileSelect.replaceChildren();
+        for (const profile of profiles) {
+          const option = document.createElement("option");
+          option.value = profile.id;
+          option.textContent = `${typeof profile.name === "string" && profile.name.trim() ? profile.name.trim() : "Unnamed"} Dailies`;
+          profileSelect.append(option);
+        }
+        profileSelect.value = selectedProfileId;
+      }
+
+      function saveProfile() {
+        activeProfile.name = profileNameInput.value;
+        activeProfile.items = items;
+        activeProfile.progress = { date: activeDate, checked };
+        activeProfile.settledNeighbors = settledNeighbors;
+        activeProfile.bondLevels = neighborBondLevels;
+        localStorage.setItem(PROFILES_KEY, JSON.stringify(profiles));
+        localStorage.setItem(ACTIVE_PROFILE_KEY, selectedProfileId);
+      }
+
       function saveItems() {
-        localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
+        saveProfile();
       }
 
       function saveProgress() {
-        localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
+        saveProfile();
       }
+
+      profileNameInput.addEventListener("input", () => {
+        updateProfileTitle();
+        updateProfileOptions();
+        saveProfile();
+      });
+
+      profileSelect.addEventListener("change", () => {
+        const profile = profiles.find(candidate => candidate.id === profileSelect.value);
+        if (!profile || profile === activeProfile) return;
+        saveProfile();
+        activateProfile(profile);
+        render();
+      });
+
+      addProfileButton.addEventListener("click", () => {
+        saveProfile();
+        const profile = createProfile();
+        profiles.push(profile);
+        activateProfile(profile);
+        render();
+        profileNameInput.focus();
+      });
 
       function isDailyTaskAvailable(item) {
         return !item.neighborName
@@ -965,7 +1096,14 @@
 
       function render(openSection = null) {
         const now = new Date();
-        todayElement.textContent = dateFormatter.format(now);
+        const nextDate = checklistDate(now);
+        if (nextDate !== activeDate) {
+          activeDate = nextDate;
+          checked = [];
+          saveProgress();
+        }
+        const [year, month, day] = activeDate.split("-").map(Number);
+        todayElement.textContent = dateFormatter.format(new Date(year, month - 1, day, 12));
         for (const dropdown of itemsElement.querySelectorAll("details.section")) {
           if (dropdown.open) expandedSections.add(dropdown.dataset.section);
           else expandedSections.delete(dropdown.dataset.section);
@@ -1138,7 +1276,7 @@
             settledNeighbors = isSettled
               ? [...settledNeighbors.filter(neighbor => neighbor !== name), name]
               : settledNeighbors.filter(neighbor => neighbor !== name);
-            localStorage.setItem(NEIGHBORS_KEY, JSON.stringify(settledNeighbors));
+            saveProfile();
             render();
           }
 
@@ -1155,7 +1293,7 @@
               bondLevel.value = neighborBondLevels[name] ?? "";
               bondLevel.setCustomValidity("");
             }
-            localStorage.setItem(BOND_LEVELS_KEY, JSON.stringify(neighborBondLevels));
+            saveProfile();
             render();
           });
           row.append(checkbox, label, bondLevelControl);
@@ -1194,6 +1332,11 @@
         }, Math.max(0, nextReset.getTime() - now.getTime()) + 50);
       }
 
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) render();
+      });
+      window.addEventListener("focus", () => render());
+
       for (const section of SECTIONS) {
         const option = document.createElement("option");
         option.value = section;
@@ -1201,6 +1344,7 @@
         sectionSelect.append(option);
       }
 
+      activateProfile(activeProfile);
       render();
       scheduleReset();
     })();

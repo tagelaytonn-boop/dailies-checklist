@@ -296,9 +296,20 @@
       gap: 8px;
     }
 
+    .neighbor-settled-name {
+      display: inline-flex;
+      min-width: 0;
+      flex: 1;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .neighbor-settled-name label { flex: 0 1 auto; }
+
     .neighbor-avatar {
       width: 40px;
       height: 40px;
+      flex: 0 0 40px;
       object-fit: contain;
     }
 
@@ -641,6 +652,18 @@
         "Medowlyn",
         "Rebella"
       ];
+      const NEIGHBOR_AVATARS = {
+        Yunguo: "assets/yunguo.png",
+        Isaki: "assets/isaki.png",
+        Dorjelang: "assets/dorjelang.png",
+        Manna: "assets/manna.png",
+        Msafiri: "assets/msafiri.png",
+        Harpeno: "assets/harpeno.png",
+        Tika: "assets/tika.png",
+        Heyu: "assets/heyu.png",
+        Medowlyn: "assets/medowlyn.png",
+        Rebella: "assets/rebella.png"
+      };
       const DEFAULT_ITEMS = [
         ["Most Important", "Story"],
         ["Most Important", "Daily Footnotes (8 laps recommended)"],
@@ -1016,7 +1039,7 @@
 
       function updateProfileTitle() {
         const name = profileNameInput.value.trim();
-        const title = name ? `${name} Dailies` : "Dailies";
+        const title = `Petit Planet ${name ? `${name}'s ` : ""}Dailies`;
         pageTitleElement.textContent = title;
         document.title = title;
       }
@@ -1026,10 +1049,27 @@
         for (const profile of profiles) {
           const option = document.createElement("option");
           option.value = profile.id;
-          option.textContent = `${typeof profile.name === "string" && profile.name.trim() ? profile.name.trim() : "Unnamed"} Dailies`;
+          const name = typeof profile.name === "string" ? profile.name.trim() : "";
+          option.textContent = `${name ? `${name}'s` : "Unnamed"} Dailies`;
           profileSelect.append(option);
         }
         profileSelect.value = selectedProfileId;
+      }
+
+      function createNeighborName(name, title) {
+        const titleGroup = document.createElement("span");
+        titleGroup.className = "neighbor-title-with-avatar";
+        title.textContent = name;
+        titleGroup.append(title);
+        const avatarPath = NEIGHBOR_AVATARS[name];
+        if (avatarPath) {
+          const avatar = document.createElement("img");
+          avatar.className = "neighbor-avatar";
+          avatar.src = avatarPath;
+          avatar.alt = `${name} portrait`;
+          titleGroup.append(avatar);
+        }
+        return titleGroup;
       }
 
       function saveProfile() {
@@ -1231,17 +1271,7 @@
               neighborDropdown.dataset.neighbor = name;
               neighborDropdown.open = expandedNeighbors.has(name);
               neighborNameGroup.className = "neighbor-name-group";
-              neighborTitle.textContent = name;
-              if (name === "Yunguo") {
-                const avatar = document.createElement("img");
-                neighborTitleGroup.className = "neighbor-title-with-avatar";
-                avatar.className = "neighbor-avatar";
-                avatar.src = "assets/yunguo.png";
-                avatar.alt = "Yunguo";
-                neighborTitleGroup.append(neighborTitle, avatar);
-              } else {
-                neighborTitleGroup.append(neighborTitle);
-              }
+              neighborTitleGroup.append(createNeighborName(name, neighborTitle));
               neighborCount.className = "neighbor-daily-count";
               neighborCount.textContent = `${neighborCompleted} / ${neighborItems.length}`;
               checkmark.className = isNeighborComplete ? "section-check" : "checkmark-placeholder";
@@ -1293,6 +1323,7 @@
           const row = document.createElement("li");
           const checkbox = document.createElement("input");
           const label = document.createElement("label");
+          const nameGroup = document.createElement("span");
           const bondLevelControl = document.createElement("span");
           const bondLevelLabel = document.createElement("label");
           const bondLevel = document.createElement("input");
@@ -1304,7 +1335,8 @@
           checkbox.checked = done;
           checkbox.setAttribute("aria-label", name);
           label.htmlFor = checkbox.id;
-          label.textContent = name;
+          nameGroup.className = "neighbor-settled-name";
+          nameGroup.append(createNeighborName(name, label));
           bondLevel.id = `bond-level-${index}`;
           bondLevelLabel.className = "bond-level-label";
           bondLevelLabel.htmlFor = bondLevel.id;
@@ -1344,7 +1376,7 @@
             saveProfile();
             render();
           });
-          row.append(checkbox, label, bondLevelControl);
+          row.append(checkbox, nameGroup, bondLevelControl);
           neighborsList.append(row);
         }
         neighborsElement.append(neighborsList);

@@ -590,6 +590,8 @@
           const isDorjelangHat = name === "Dorjelang" && action === "activity";
           const isMsafiriExpedition = name === "Msafiri" && action === "activity";
           const isMannaSparring = name === "Manna" && action === "activity";
+          const isHarpenoQuiz = name === "Harpeno" && action === "activity";
+          const isTikaWeeding = name === "Tika" && action === "activity";
           return {
             id: isYunguoCrops
               ? "neighbor-daily-1-crops"
@@ -601,6 +603,10 @@
                     ? "neighbor-daily-5-expedition"
                     : isMannaSparring
                       ? "neighbor-daily-4-sparring"
+                      : isHarpenoQuiz
+                        ? "neighbor-daily-6-quiz"
+                        : isTikaWeeding
+                          ? "neighbor-daily-7-weeding"
                 : `neighbor-daily-${index + 1}-${action}`,
             section: "Neighbor",
             text: isYunguoCrops
@@ -613,6 +619,10 @@
                     ? "Special Co-op Expedition"
                     : isMannaSparring
                       ? "Wing Chun Sparring"
+                      : isHarpenoQuiz
+                        ? "Starsea Traffic Quiz"
+                        : isTikaWeeding
+                          ? "Weeding Practice Class"
                 : defaultText,
             neighborName: name,
             ...(isYunguoCrops || isIsakiBrawl
@@ -623,6 +633,10 @@
                   ? { requiredBondLevel: 5 }
                   : isMannaSparring
                     ? { requiredBondLevel: 6 }
+                    : isHarpenoQuiz
+                      ? { requiredBondLevel: 6 }
+                      : isTikaWeeding
+                        ? { requiredBondLevel: 4 }
                 : {})
           };
         })
@@ -640,6 +654,8 @@
       const MANNA_SPARRING_MIGRATION_KEY = "daily-checklist:v1:migration:manna-sparring";
       const YUNGUO_CROP_GARDEN_MIGRATION_KEY = "daily-checklist:v1:migration:yunguo-crop-garden";
       const NO_SPECIAL_ACTIVITY_MIGRATION_KEY = "daily-checklist:v1:migration:remove-locked-activities";
+      const TIKA_WEEDING_MIGRATION_KEY = "daily-checklist:v1:migration:tika-weeding";
+      const HARPENO_QUIZ_MIGRATION_KEY = "daily-checklist:v1:migration:harpeno-quiz";
       const DEFAULT_CHECKLIST_ITEMS = [
         ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
         ...DAILY_NEIGHBOR_ITEMS
@@ -679,6 +695,8 @@
           localStorage.setItem(MANNA_SPARRING_MIGRATION_KEY, "true");
           localStorage.setItem(YUNGUO_CROP_GARDEN_MIGRATION_KEY, "true");
           localStorage.setItem(NO_SPECIAL_ACTIVITY_MIGRATION_KEY, "true");
+          localStorage.setItem(TIKA_WEEDING_MIGRATION_KEY, "true");
+          localStorage.setItem(HARPENO_QUIZ_MIGRATION_KEY, "true");
           return [...DEFAULT_CHECKLIST_ITEMS];
         }
         const stored = JSON.parse(raw);
@@ -700,6 +718,10 @@
                   ? "neighbor-daily-5-expedition"
                 : item.id === "neighbor-daily-4-activity"
                   ? "neighbor-daily-4-sparring"
+                : item.id === "neighbor-daily-6-activity"
+                  ? "neighbor-daily-6-quiz"
+                : item.id === "neighbor-daily-7-activity"
+                  ? "neighbor-daily-7-weeding"
                 : item.id === "neighbor-daily-1-activity"
                   ? "neighbor-daily-1-crops"
                   : item.id,
@@ -711,6 +733,10 @@
                   ? "Special Co-op Expedition"
                 : item.id === "neighbor-daily-4-activity"
                   ? "Wing Chun Sparring"
+                : item.id === "neighbor-daily-6-activity"
+                  ? "Starsea Traffic Quiz"
+                : item.id === "neighbor-daily-7-activity"
+                  ? "Weeding Practice Class"
                 : item.id === "neighbor-daily-1-activity" || item.id === "neighbor-daily-1-crops"
                   ? "Crop Garden"
                   : item.text,
@@ -722,6 +748,10 @@
                   ? 5
                 : item.id === "neighbor-daily-4-activity"
                   ? 6
+                : item.id === "neighbor-daily-6-activity"
+                  ? 6
+                : item.id === "neighbor-daily-7-activity"
+                  ? 4
                 : item.id === "neighbor-daily-1-activity"
                   ? 8
                   : item.requiredBondLevel,
@@ -760,6 +790,14 @@
         if (localStorage.getItem(NO_SPECIAL_ACTIVITY_MIGRATION_KEY) !== "true") {
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
           localStorage.setItem(NO_SPECIAL_ACTIVITY_MIGRATION_KEY, "true");
+        }
+        if (localStorage.getItem(TIKA_WEEDING_MIGRATION_KEY) !== "true") {
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(TIKA_WEEDING_MIGRATION_KEY, "true");
+        }
+        if (localStorage.getItem(HARPENO_QUIZ_MIGRATION_KEY) !== "true") {
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(HARPENO_QUIZ_MIGRATION_KEY, "true");
         }
         return loadedItems;
       }

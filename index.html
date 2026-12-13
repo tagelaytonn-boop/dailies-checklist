@@ -581,20 +581,29 @@
         NEIGHBOR_DAILY_ACTIONS.map(([defaultText, action]) => {
           const isYunguoCrops = name === "Yunguo" && action === "activity";
           const isIsakiBrawl = name === "Isaki" && action === "activity";
+          const isDorjelangHat = name === "Dorjelang" && action === "activity";
           return {
             id: isYunguoCrops
               ? "neighbor-daily-1-crops"
               : isIsakiBrawl
                 ? "neighbor-daily-2-brawl"
+                : isDorjelangHat
+                  ? "neighbor-daily-3-hat"
                 : `neighbor-daily-${index + 1}-${action}`,
             section: "Neighbor",
             text: isYunguoCrops
               ? "Yunguo's Crops"
               : isIsakiBrawl
                 ? "Epic Beetle Brawl"
+                : isDorjelangHat
+                  ? "Hat Maker's Lucky Hat"
                 : defaultText,
             neighborName: name,
-            ...(isYunguoCrops || isIsakiBrawl ? { requiredBondLevel: 8 } : {})
+            ...(isYunguoCrops || isIsakiBrawl
+              ? { requiredBondLevel: 8 }
+              : isDorjelangHat
+                ? { requiredBondLevel: 2 }
+                : {})
           };
         })
       );
@@ -606,6 +615,7 @@
       const ITEMS_MIGRATION_KEY = "daily-checklist:v1:migration:per-neighbor-tasks";
       const YUNGUO_CROPS_MIGRATION_KEY = "daily-checklist:v1:migration:yunguo-crops";
       const ISAKI_BRAWL_MIGRATION_KEY = "daily-checklist:v1:migration:isaki-brawl";
+      const DORJELANG_HAT_MIGRATION_KEY = "daily-checklist:v1:migration:dorjelang-hat";
       const DEFAULT_CHECKLIST_ITEMS = [
         ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
         ...DAILY_NEIGHBOR_ITEMS
@@ -640,6 +650,7 @@
           localStorage.setItem(ITEMS_MIGRATION_KEY, "true");
           localStorage.setItem(YUNGUO_CROPS_MIGRATION_KEY, "true");
           localStorage.setItem(ISAKI_BRAWL_MIGRATION_KEY, "true");
+          localStorage.setItem(DORJELANG_HAT_MIGRATION_KEY, "true");
           return [...DEFAULT_CHECKLIST_ITEMS];
         }
         const stored = JSON.parse(raw);
@@ -654,19 +665,25 @@
             ...item,
             id: item.id === "neighbor-daily-2-activity"
               ? "neighbor-daily-2-brawl"
-              : item.id === "neighbor-daily-1-activity"
-                ? "neighbor-daily-1-crops"
-                : item.id,
+              : item.id === "neighbor-daily-3-activity"
+                ? "neighbor-daily-3-hat"
+                : item.id === "neighbor-daily-1-activity"
+                  ? "neighbor-daily-1-crops"
+                  : item.id,
             text: item.id === "neighbor-daily-2-activity"
               ? "Epic Beetle Brawl"
-              : item.id === "neighbor-daily-1-activity"
-                ? "Yunguo's Crops"
-                : item.text,
+              : item.id === "neighbor-daily-3-activity"
+                ? "Hat Maker's Lucky Hat"
+                : item.id === "neighbor-daily-1-activity"
+                  ? "Yunguo's Crops"
+                  : item.text,
             requiredBondLevel: item.id === "neighbor-daily-2-activity"
               ? 8
-              : item.id === "neighbor-daily-1-activity"
-                ? 8
-                : item.requiredBondLevel,
+              : item.id === "neighbor-daily-3-activity"
+                ? 2
+                : item.id === "neighbor-daily-1-activity"
+                  ? 8
+                  : item.requiredBondLevel,
             section: SECTIONS.includes(item.section) ? item.section : "Most Important"
           }));
         if (localStorage.getItem(ITEMS_MIGRATION_KEY) !== "true") {
@@ -682,6 +699,10 @@
         if (localStorage.getItem(ISAKI_BRAWL_MIGRATION_KEY) !== "true") {
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
           localStorage.setItem(ISAKI_BRAWL_MIGRATION_KEY, "true");
+        }
+        if (localStorage.getItem(DORJELANG_HAT_MIGRATION_KEY) !== "true") {
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(DORJELANG_HAT_MIGRATION_KEY, "true");
         }
         return loadedItems;
       }

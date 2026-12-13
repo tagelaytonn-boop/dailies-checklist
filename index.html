@@ -134,6 +134,26 @@
       padding: 8px 24px;
     }
 
+    .section-actions {
+      display: flex;
+      justify-content: flex-end;
+      padding: 10px 24px 0;
+    }
+
+    .collapse-sections {
+      padding: 7px 10px;
+      border: 1px solid #dfe1da;
+      border-radius: 9px;
+      background: #fff;
+      color: #555b53;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .collapse-sections:hover { background: #f4f3ef; }
+
     .section {
       border-bottom: 1px solid var(--line);
     }
@@ -470,6 +490,7 @@
     @media (max-width: 480px) {
       body { padding: 32px 15px; }
       .card-head { padding: 19px 18px; }
+      .section-actions { padding-right: 18px; padding-left: 18px; }
       .sections { padding-right: 18px; padding-left: 18px; }
       .add-form { padding: 15px 18px 18px; }
     }
@@ -490,6 +511,9 @@
         <span class="count" id="count" aria-live="polite"></span>
       </header>
       <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress"></div></div>
+      <div class="section-actions">
+        <button class="collapse-sections" id="collapse-sections" type="button" aria-label="Collapse all checklist categories">Collapse all</button>
+      </div>
       <div class="sections" id="items"></div>
       <form class="add-form" id="add-form">
         <label for="new-item" class="visually-hidden">Add a checklist item</label>
@@ -684,6 +708,7 @@
         Neighbor: "Up to 11 neighbors total. Some special activities are locked behind bond level."
       };
       const itemsElement = document.querySelector("#items");
+      const collapseSectionsButton = document.querySelector("#collapse-sections");
       const neighborsElement = document.querySelector("#neighbors");
       const todayElement = document.querySelector("#today");
       const countElement = document.querySelector("#count");
@@ -864,6 +889,13 @@
       function saveProgress() {
         localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
       }
+
+      collapseSectionsButton.addEventListener("click", () => {
+        for (const dropdown of itemsElement.querySelectorAll("details.section")) {
+          dropdown.open = false;
+          expandedSections.delete(dropdown.dataset.section);
+        }
+      });
 
       function isDailyTaskAvailable(item) {
         return !item.neighborName

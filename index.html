@@ -65,6 +65,8 @@
       box-shadow: 0 16px 48px rgba(34, 43, 33, .08);
     }
 
+    .neighbor-card { margin-top: 18px; }
+
     .card-head {
       display: flex;
       align-items: center;
@@ -346,6 +348,16 @@
         <button class="add-button" type="submit">Add item</button>
       </form>
     </section>
+    <section class="card neighbor-card" aria-label="Neighbors settled">
+      <header class="card-head">
+        <div>
+          <p class="date">Neighbors settled</p>
+          <p class="reset-note">Progress is saved and does not reset daily.</p>
+        </div>
+        <span class="count" id="neighbors-count" aria-live="polite"></span>
+      </header>
+      <div class="sections" id="neighbors"></div>
+    </section>
     <p class="footnote">Your checklist is saved in this browser on this device.</p>
   </main>
 
@@ -366,6 +378,7 @@
     (() => {
       const ITEMS_KEY = "daily-checklist:v1:items";
       const PROGRESS_KEY = "daily-checklist:v1:progress";
+      const NEIGHBORS_KEY = "daily-checklist:v1:settled-neighbors";
       const SECTIONS = [
         "Most Important",
         "Gathering",
@@ -373,8 +386,19 @@
         "Cooking",
         "Neighbor",
         "Galactic Bazaar",
-        "Co-op",
-        "Neighbors settled"
+        "Co-op"
+      ];
+      const NEIGHBOR_NAMES = [
+        "Yunguo",
+        "Isaki",
+        "Dorjelang",
+        "Manna",
+        "Msafiri",
+        "Harpeno",
+        "Tika",
+        "Heyu",
+        "Medowlyn",
+        "Rebella"
       ];
       const DEFAULT_ITEMS = [
         ["Most Important", "Story"],
@@ -405,17 +429,7 @@
         ["Co-op", "Leave welcome gift"],
         ["Co-op", "Pick up welcome gift as an alt"],
         ["Co-op", "Leave visitor gifts as an alt"],
-        ["Co-op", "Have alts water your hybrid flower parents (x/4)"],
-        ["Neighbors settled", "Yunguo"],
-        ["Neighbors settled", "Isaki"],
-        ["Neighbors settled", "Dorjelang"],
-        ["Neighbors settled", "Manna"],
-        ["Neighbors settled", "Msafiri"],
-        ["Neighbors settled", "Harpeno"],
-        ["Neighbors settled", "Tika"],
-        ["Neighbors settled", "Heyu"],
-        ["Neighbors settled", "Medowlyn"],
-        ["Neighbors settled", "Rebella"]
+        ["Co-op", "Have alts water your hybrid flower parents (x/4)"]
       ].map(([section, text], index) => ({
         id: `daily-${index + 1}`,
         section,
@@ -425,8 +439,10 @@
         Neighbor: "Up to 11 neighbors total. Some special activities are locked behind bond level."
       };
       const itemsElement = document.querySelector("#items");
+      const neighborsElement = document.querySelector("#neighbors");
       const todayElement = document.querySelector("#today");
       const countElement = document.querySelector("#count");
+      const neighborsCountElement = document.querySelector("#neighbors-count");
       const progressElement = document.querySelector("#progress");
       const form = document.querySelector("#add-form");
       const input = document.querySelector("#new-item");
@@ -443,26 +459,24 @@
         return `${adjusted.getFullYear()}-${String(adjusted.getMonth() + 1).padStart(2, "0")}-${String(adjusted.getDate()).padStart(2, "0")}`;
       }
 
+      let legacyNeighborItems = [];
+
       function loadItems() {
         const raw = localStorage.getItem(ITEMS_KEY);
         if (raw === null) return [...DEFAULT_ITEMS];
         const stored = JSON.parse(raw);
-        const loadedItems = Array.isArray(stored)
-          ? stored
-            .filter(item => item && typeof item.id === "string" && typeof item.text === "string")
-            .map(item => ({
-              ...item,
-              section: SECTIONS.includes(item.section) ? item.section : "Most Important"
-            }))
+        const validItems = Array.isArray(stored)
+          ? stored.filter(item => item && typeof item.id === "string" && typeof item.text === "string")
           : [];
-        const migrationKey = "daily-checklist:v1:migration:neighbors-settled";
-        if (localStorage.getItem(migrationKey) !== "true") {
-          const itemIds = new Set(loadedItems.map(item => item.id));
-          loadedItems.push(...DEFAULT_ITEMS.filter(item =>
-            item.section === "Neighbors settled" && !itemIds.has(item.id)
-          ));
+        legacyNeighborItems = validItems.filter(item => item.section === "Neighbors settled");
+        const loadedItems = validItems
+          .filter(item => item.section !== "Neighbors settled")
+          .map(item => ({
+            ...item,
+            section: SECTIONS.includes(item.section) ? item.section : "Most Important"
+          }));
+        if (legacyNeighborItems.length > 0) {
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
-          localStorage.setItem(migrationKey, "true");
         }
         return loadedItems;
       }
@@ -473,6 +487,15 @@
       let checked = savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
         ? savedProgress.checked.filter(id => typeof id === "string")
         : [];
+      const savedNeighbors = JSON.parse(localStorage.getItem(NEIGHBORS_KEY) || "null");
+      let settledNeighbors = Array.isArray(savedNeighbors)
+        ? savedNeighbors.filter(name => NEIGHBOR_NAMES.includes(name))
+        : [...new Set(legacyNeighborItems
+          .filter(item => checked.includes(item.id) && NEIGHBOR_NAMES.includes(item.text))
+          .map(item => item.text))];
+      if (!Array.isArray(savedNeighbors)) {
+        localStorage.setItem(NEIGHBORS_KEY, JSON.stringify(settledNeighbors));
+      }
       let expandedSections = new Set(["Most Important"]);
 
       function saveItems() {
@@ -603,6 +626,46 @@
         const completed = items.filter(item => checked.includes(item.id)).length;
         countElement.textContent = `${completed} / ${items.length} done`;
         progressElement.style.width = `${items.length ? completed / items.length * 100 : 0}%`;
+
+        neighborsElement.replaceChildren();
+        const neighborsList = document.createElement("ul");
+        neighborsList.className = "section-items";
+        for (const [index, name] of NEIGHBOR_NAMES.entries()) {
+          const row = document.createElement("li");
+          const checkbox = document.createElement("input");
+          const label = document.createElement("label");
+          const skip = document.createElement("button");
+          const done = settledNeighbors.includes(name);
+
+          row.className = done ? "item is-done" : "item";
+          checkbox.type = "checkbox";
+          checkbox.id = `neighbor-${index}`;
+          checkbox.checked = done;
+          checkbox.setAttribute("aria-label", name);
+          label.htmlFor = checkbox.id;
+          label.textContent = name;
+          skip.className = "skip";
+          skip.type = "button";
+          skip.textContent = "Skip";
+          skip.setAttribute("aria-label", `Skip ${name}`);
+
+          function setSettled(isSettled) {
+            settledNeighbors = isSettled
+              ? [...settledNeighbors.filter(neighbor => neighbor !== name), name]
+              : settledNeighbors.filter(neighbor => neighbor !== name);
+            localStorage.setItem(NEIGHBORS_KEY, JSON.stringify(settledNeighbors));
+            render();
+          }
+
+          checkbox.addEventListener("change", () => setSettled(checkbox.checked));
+          skip.addEventListener("click", () => {
+            if (!done) setSettled(true);
+          });
+          row.append(checkbox, label, skip);
+          neighborsList.append(row);
+        }
+        neighborsElement.append(neighborsList);
+        neighborsCountElement.textContent = `${settledNeighbors.length} / ${NEIGHBOR_NAMES.length} settled`;
       }
 
       form.addEventListener("submit", event => {

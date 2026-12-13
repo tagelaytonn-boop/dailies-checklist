@@ -128,6 +128,33 @@
 
     .section summary::-webkit-details-marker { display: none; }
 
+    .section.is-complete summary { color: #203d2b; }
+
+    .section-title-block {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .section-title-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-check {
+      display: inline-grid;
+      width: 20px;
+      height: 20px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--green-dark);
+      color: #fff;
+      font-size: .75rem;
+      letter-spacing: 0;
+      line-height: 1;
+    }
+
     .section summary::after {
       width: 9px;
       height: 9px;
@@ -437,21 +464,40 @@
         for (const section of SECTIONS) {
           const dropdown = document.createElement("details");
           const summary = document.createElement("summary");
+          const titleBlock = document.createElement("span");
+          const titleLine = document.createElement("span");
           const title = document.createElement("span");
           const content = document.createElement("ul");
           const sectionItems = groupedItems.get(section);
+          const isComplete = sectionItems.length > 0
+            && sectionItems.every(item => checked.includes(item.id));
 
           dropdown.className = "section";
           dropdown.dataset.section = section;
           dropdown.open = expandedSections.has(section);
+          if (isComplete) dropdown.classList.add("is-complete");
+          titleBlock.className = "section-title-block";
+          titleLine.className = "section-title-line";
           title.textContent = section;
-          summary.append(title);
+          titleLine.append(title);
+          if (isComplete) {
+            const checkmark = document.createElement("span");
+            const completeText = document.createElement("span");
+            checkmark.className = "section-check";
+            checkmark.textContent = "✓";
+            checkmark.setAttribute("aria-hidden", "true");
+            completeText.className = "visually-hidden";
+            completeText.textContent = "Complete";
+            titleLine.append(checkmark, completeText);
+          }
+          titleBlock.append(titleLine);
           if (SECTION_NOTES[section]) {
             const note = document.createElement("span");
             note.className = "section-note";
             note.textContent = SECTION_NOTES[section];
-            title.append(note);
+            titleBlock.append(note);
           }
+          summary.append(titleBlock);
           content.className = "section-items";
 
           if (sectionItems.length === 0) {

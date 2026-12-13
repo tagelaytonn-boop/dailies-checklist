@@ -237,13 +237,26 @@
     }
     .item:last-child { border-bottom: 0; }
 
-    .item input {
+    .item input[type="checkbox"] {
       width: 19px;
       height: 19px;
       flex: 0 0 auto;
       margin: 0;
       accent-color: var(--green);
       cursor: pointer;
+    }
+
+    .bond-level {
+      width: 70px;
+      height: 36px;
+      flex: 0 0 70px;
+      padding: 6px;
+      border: 1px solid #dfe1da;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+      font: inherit;
+      font-size: .85rem;
     }
 
     .item label {
@@ -408,6 +421,7 @@
       const ITEMS_KEY = "daily-checklist:v1:items";
       const PROGRESS_KEY = "daily-checklist:v1:progress";
       const NEIGHBORS_KEY = "daily-checklist:v1:settled-neighbors";
+      const BOND_LEVELS_KEY = "daily-checklist:v1:neighbor-bond-levels";
       const SECTIONS = [
         "Most Important",
         "Gathering",
@@ -525,6 +539,12 @@
       if (!Array.isArray(savedNeighbors)) {
         localStorage.setItem(NEIGHBORS_KEY, JSON.stringify(settledNeighbors));
       }
+      const savedBondLevels = JSON.parse(localStorage.getItem(BOND_LEVELS_KEY) || "null");
+      let neighborBondLevels = savedBondLevels && typeof savedBondLevels === "object" && !Array.isArray(savedBondLevels)
+        ? Object.fromEntries(Object.entries(savedBondLevels).filter(([name, level]) =>
+          NEIGHBOR_NAMES.includes(name) && Number.isInteger(level) && level >= 1 && level <= 8
+        ))
+        : {};
       let expandedSections = new Set(["Most Important"]);
 
       function saveItems() {
@@ -663,7 +683,7 @@
           const row = document.createElement("li");
           const checkbox = document.createElement("input");
           const label = document.createElement("label");
-          const skip = document.createElement("button");
+          const bondLevel = document.createElement("input");
           const done = settledNeighbors.includes(name);
 
           row.className = done ? "item is-done" : "item";
@@ -673,10 +693,14 @@
           checkbox.setAttribute("aria-label", name);
           label.htmlFor = checkbox.id;
           label.textContent = name;
-          skip.className = "skip";
-          skip.type = "button";
-          skip.textContent = "Skip";
-          skip.setAttribute("aria-label", `Skip ${name}`);
+          bondLevel.className = "bond-level";
+          bondLevel.type = "number";
+          bondLevel.min = "1";
+          bondLevel.max = "8";
+          bondLevel.step = "1";
+          bondLevel.placeholder = "1–8";
+          bondLevel.value = neighborBondLevels[name] ?? "";
+          bondLevel.setAttribute("aria-label", `Bond level for ${name} (1 to 8)`);
 
           function setSettled(isSettled) {
             settledNeighbors = isSettled
@@ -687,10 +711,21 @@
           }
 
           checkbox.addEventListener("change", () => setSettled(checkbox.checked));
-          skip.addEventListener("click", () => {
-            if (!done) setSettled(true);
+          bondLevel.addEventListener("change", () => {
+            const value = bondLevel.valueAsNumber;
+            if (bondLevel.value === "") {
+              delete neighborBondLevels[name];
+            } else if (bondLevel.validity.valid && Number.isInteger(value) && value >= 1 && value <= 8) {
+              neighborBondLevels[name] = value;
+            } else {
+              bondLevel.setCustomValidity("Enter a whole number from 1 to 8.");
+              bondLevel.reportValidity();
+              bondLevel.value = neighborBondLevels[name] ?? "";
+              bondLevel.setCustomValidity("");
+            }
+            localStorage.setItem(BOND_LEVELS_KEY, JSON.stringify(neighborBondLevels));
           });
-          row.append(checkbox, label, skip);
+          row.append(checkbox, label, bondLevel);
           neighborsList.append(row);
         }
         neighborsElement.append(neighborsList);

@@ -233,6 +233,18 @@
       white-space: nowrap;
     }
 
+    .neighbor-name-group {
+      display: grid;
+      grid-template-columns: minmax(0, 90px) 20px;
+      align-items: center;
+      column-gap: 6px;
+    }
+
+    .neighbor-check-placeholder {
+      width: 20px;
+      height: 20px;
+    }
+
     .neighbor-daily > summary::-webkit-details-marker { display: none; }
 
     .neighbor-daily > summary::after {
@@ -974,7 +986,9 @@
               const row = document.createElement("li");
               const neighborDropdown = document.createElement("details");
               const neighborSummary = document.createElement("summary");
+              const neighborNameGroup = document.createElement("span");
               const neighborTitle = document.createElement("span");
+              const checkmark = document.createElement("span");
               const neighborCount = document.createElement("span");
               const neighborContent = document.createElement("ul");
               const neighborItems = sectionItems.filter(item =>
@@ -988,21 +1002,22 @@
               neighborDropdown.className = "neighbor-daily";
               neighborDropdown.dataset.neighbor = name;
               neighborDropdown.open = expandedNeighbors.has(name);
+              neighborNameGroup.className = "neighbor-name-group";
               neighborTitle.textContent = name;
               neighborCount.className = "neighbor-daily-count";
               neighborCount.textContent = `${neighborCompleted} / ${neighborItems.length}`;
-              neighborSummary.append(neighborTitle);
+              checkmark.className = isNeighborComplete ? "section-check" : "neighbor-check-placeholder";
+              checkmark.setAttribute("aria-hidden", "true");
               if (isNeighborComplete) {
-                const checkmark = document.createElement("span");
                 const completeText = document.createElement("span");
-                checkmark.className = "section-check";
                 checkmark.textContent = "✓";
-                checkmark.setAttribute("aria-hidden", "true");
                 completeText.className = "visually-hidden";
                 completeText.textContent = "All available tasks complete";
-                neighborSummary.append(checkmark, completeText);
+                neighborNameGroup.append(neighborTitle, checkmark, completeText);
+              } else {
+                neighborNameGroup.append(neighborTitle, checkmark);
               }
-              neighborSummary.append(neighborCount);
+              neighborSummary.append(neighborNameGroup, neighborCount);
               neighborContent.className = "section-items";
               for (const item of neighborItems) {
                 appendChecklistItem(item, neighborContent, name);

@@ -100,33 +100,76 @@
       transition: width .2s ease;
     }
 
-    .items {
+    .sections {
       min-height: 116px;
-      margin: 0;
       padding: 8px 24px;
-      list-style: none;
     }
 
-    .section-heading {
-      padding: 21px 0 7px;
+    .section {
+      border-bottom: 1px solid var(--line);
+    }
+
+    .section:last-child { border-bottom: 0; }
+
+    .section summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 17px 0;
       color: var(--green-dark);
       font-size: .78rem;
       font-weight: 750;
       letter-spacing: .08em;
       text-transform: uppercase;
+      cursor: pointer;
+      list-style: none;
     }
 
-    .section-heading:first-child { padding-top: 12px; }
+    .section summary::-webkit-details-marker { display: none; }
+
+    .section summary::after {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      content: "";
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform .18s ease;
+    }
+
+    .section[open] summary::after {
+      transform: rotate(225deg) translate(-2px, -1px);
+    }
+
+    .section summary:focus-visible {
+      outline: 3px solid #a7c7aa;
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
 
     .section-note {
       display: block;
       margin-top: 4px;
       color: var(--muted);
-      font-size: .75rem;
+      font-size: .72rem;
       font-weight: 400;
       letter-spacing: 0;
       line-height: 1.45;
       text-transform: none;
+    }
+
+    .section-items {
+      margin: 0;
+      padding: 0 0 7px;
+      list-style: none;
+    }
+
+    .section-empty {
+      padding: 4px 0 15px;
+      color: var(--muted);
+      font-size: .85rem;
     }
 
     .item {
@@ -233,7 +276,7 @@
     @media (max-width: 480px) {
       body { padding: 32px 15px; }
       .card-head { padding: 19px 18px; }
-      .items { padding-right: 18px; padding-left: 18px; }
+      .sections { padding-right: 18px; padding-left: 18px; }
       .add-form { padding: 15px 18px 18px; }
     }
   </style>
@@ -253,7 +296,7 @@
         <span class="count" id="count" aria-live="polite"></span>
       </header>
       <div class="progress-track" aria-hidden="true"><div class="progress-bar" id="progress"></div></div>
-      <ul class="items" id="items"></ul>
+      <div class="sections" id="items"></div>
       <form class="add-form" id="add-form">
         <label for="new-item" class="visually-hidden">Add a checklist item</label>
         <input class="add-input" id="new-item" name="item" type="text" maxlength="120" placeholder="Add an item…" autocomplete="off" required>
@@ -368,6 +411,7 @@
       let checked = savedProgress?.date === activeDate && Array.isArray(savedProgress.checked)
         ? savedProgress.checked.filter(id => typeof id === "string")
         : [];
+      let expandedSections = new Set(["Most Important"]);
 
       function saveItems() {
         localStorage.setItem(ITEMS_KEY, JSON.stringify(items));
@@ -377,72 +421,90 @@
         localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
       }
 
-      function render() {
+      function render(openSection = null) {
         const now = new Date();
         todayElement.textContent = dateFormatter.format(now);
+        for (const dropdown of itemsElement.querySelectorAll("details.section")) {
+          if (dropdown.open) expandedSections.add(dropdown.dataset.section);
+          else expandedSections.delete(dropdown.dataset.section);
+        }
+        if (openSection) expandedSections.add(openSection);
         itemsElement.replaceChildren();
 
-        if (items.length === 0) {
-          const empty = document.createElement("li");
-          empty.className = "empty";
-          empty.textContent = "Add your first item to get started.";
-          itemsElement.append(empty);
-        }
+        const groupedItems = new Map(SECTIONS.map(section => [section, []]));
+        for (const item of items) groupedItems.get(item.section).push(item);
 
-        let currentSection = null;
-        const orderedItems = [...items].sort((a, b) => SECTIONS.indexOf(a.section) - SECTIONS.indexOf(b.section));
-        for (const item of orderedItems) {
-          if (item.section !== currentSection) {
-            currentSection = item.section;
-            const heading = document.createElement("li");
-            const title = document.createElement("span");
-            heading.className = "section-heading";
-            title.textContent = currentSection;
-            heading.append(title);
-            if (SECTION_NOTES[currentSection]) {
-              const note = document.createElement("span");
-              note.className = "section-note";
-              note.textContent = SECTION_NOTES[currentSection];
-              heading.append(note);
-            }
-            itemsElement.append(heading);
+        for (const section of SECTIONS) {
+          const dropdown = document.createElement("details");
+          const summary = document.createElement("summary");
+          const title = document.createElement("span");
+          const content = document.createElement("ul");
+          const sectionItems = groupedItems.get(section);
+
+          dropdown.className = "section";
+          dropdown.dataset.section = section;
+          dropdown.open = expandedSections.has(section);
+          title.textContent = section;
+          summary.append(title);
+          if (SECTION_NOTES[section]) {
+            const note = document.createElement("span");
+            note.className = "section-note";
+            note.textContent = SECTION_NOTES[section];
+            title.append(note);
+          }
+          content.className = "section-items";
+
+          if (sectionItems.length === 0) {
+            const empty = document.createElement("li");
+            empty.className = "section-empty";
+            empty.textContent = "No items in this section yet.";
+            content.append(empty);
           }
 
-          const row = document.createElement("li");
-          const checkbox = document.createElement("input");
-          const label = document.createElement("label");
-          const remove = document.createElement("button");
-          const done = checked.includes(item.id);
+          for (const item of sectionItems) {
+            const row = document.createElement("li");
+            const checkbox = document.createElement("input");
+            const label = document.createElement("label");
+            const remove = document.createElement("button");
+            const done = checked.includes(item.id);
 
-          row.className = done ? "item is-done" : "item";
-          checkbox.type = "checkbox";
-          checkbox.id = `check-${item.id}`;
-          checkbox.checked = done;
-          checkbox.setAttribute("aria-label", item.text);
-          label.htmlFor = checkbox.id;
-          label.textContent = item.text;
-          remove.className = "remove";
-          remove.type = "button";
-          remove.textContent = "×";
-          remove.setAttribute("aria-label", `Remove ${item.text}`);
+            row.className = done ? "item is-done" : "item";
+            checkbox.type = "checkbox";
+            checkbox.id = `check-${item.id}`;
+            checkbox.checked = done;
+            checkbox.setAttribute("aria-label", item.text);
+            label.htmlFor = checkbox.id;
+            label.textContent = item.text;
+            remove.className = "remove";
+            remove.type = "button";
+            remove.textContent = "×";
+            remove.setAttribute("aria-label", `Remove ${item.text}`);
 
-          checkbox.addEventListener("change", () => {
-            checked = checkbox.checked
-              ? [...checked, item.id]
-              : checked.filter(id => id !== item.id);
-            saveProgress();
-            render();
+            checkbox.addEventListener("change", () => {
+              checked = checkbox.checked
+                ? [...checked, item.id]
+                : checked.filter(id => id !== item.id);
+              saveProgress();
+              render();
+            });
+            remove.addEventListener("click", () => {
+              items = items.filter(candidate => candidate.id !== item.id);
+              checked = checked.filter(id => id !== item.id);
+              saveItems();
+              saveProgress();
+              render();
+            });
+
+            row.append(checkbox, label, remove);
+            content.append(row);
+          }
+
+          dropdown.addEventListener("toggle", () => {
+            if (dropdown.open) expandedSections.add(section);
+            else expandedSections.delete(section);
           });
-          remove.addEventListener("click", () => {
-            items = items.filter(candidate => candidate.id !== item.id);
-            checked = checked.filter(id => id !== item.id);
-            saveItems();
-            saveProgress();
-            render();
-          });
-
-          row.append(checkbox, label, remove);
-          itemsElement.append(row);
+          dropdown.append(summary, content);
+          itemsElement.append(dropdown);
         }
 
         const completed = items.filter(item => checked.includes(item.id)).length;
@@ -454,10 +516,11 @@
         event.preventDefault();
         const text = input.value.trim();
         if (!text) return;
-        items.push({ id: crypto.randomUUID(), section: sectionSelect.value, text });
+        const section = sectionSelect.value;
+        items.push({ id: crypto.randomUUID(), section, text });
         saveItems();
         input.value = "";
-        render();
+        render(section);
         input.focus();
       });
 

@@ -677,6 +677,10 @@
         localStorage.setItem(PROGRESS_KEY, JSON.stringify({ date: activeDate, checked }));
       }
 
+      function isDailyTaskAvailable(item) {
+        return !item.neighborName || (neighborBondLevels[item.neighborName] ?? 0) >= 2;
+      }
+
       function appendChecklistItem(item, content, neighborName = null) {
         const row = document.createElement("li");
         const checkbox = document.createElement("input");
@@ -753,8 +757,9 @@
           const title = document.createElement("span");
           const content = document.createElement("ul");
           const sectionItems = groupedItems.get(section);
-          const isComplete = sectionItems.length > 0
-            && sectionItems.every(item => checked.includes(item.id));
+          const availableItems = sectionItems.filter(isDailyTaskAvailable);
+          const isComplete = availableItems.length > 0
+            && availableItems.every(item => checked.includes(item.id));
 
           dropdown.className = "section";
           dropdown.dataset.section = section;
@@ -784,22 +789,27 @@
           summary.append(titleBlock);
           content.className = "section-items";
 
-          if (sectionItems.length === 0) {
+          if (availableItems.length === 0) {
             const empty = document.createElement("li");
             empty.className = "section-empty";
-            empty.textContent = "No items in this section yet.";
+            empty.textContent = section === "Neighbor"
+              ? "Set a neighbor's bond level to 2 or higher to show their daily tasks."
+              : "No items in this section yet.";
             content.append(empty);
           }
 
           if (section === "Neighbor") {
             for (const name of NEIGHBOR_NAMES) {
+              if ((neighborBondLevels[name] ?? 0) < 2) continue;
               const row = document.createElement("li");
               const neighborDropdown = document.createElement("details");
               const neighborSummary = document.createElement("summary");
               const neighborTitle = document.createElement("span");
               const neighborCount = document.createElement("span");
               const neighborContent = document.createElement("ul");
-              const neighborItems = sectionItems.filter(item => item.neighborName === name);
+              const neighborItems = sectionItems.filter(item =>
+                item.neighborName === name && isDailyTaskAvailable(item)
+              );
               const neighborCompleted = neighborItems.filter(item => checked.includes(item.id)).length;
 
               row.className = "neighbor-daily-row";
@@ -823,7 +833,7 @@
               content.append(row);
             }
           }
-          for (const item of sectionItems.filter(item => !item.neighborName)) {
+          for (const item of availableItems.filter(item => !item.neighborName)) {
             appendChecklistItem(item, content);
           }
 
@@ -835,9 +845,10 @@
           itemsElement.append(dropdown);
         }
 
-        const completed = items.filter(item => checked.includes(item.id)).length;
-        countElement.textContent = `${completed} / ${items.length} done`;
-        progressElement.style.width = `${items.length ? completed / items.length * 100 : 0}%`;
+        const availableItems = items.filter(isDailyTaskAvailable);
+        const completed = availableItems.filter(item => checked.includes(item.id)).length;
+        countElement.textContent = `${completed} / ${availableItems.length} done`;
+        progressElement.style.width = `${availableItems.length ? completed / availableItems.length * 100 : 0}%`;
 
         neighborsElement.replaceChildren();
         const neighborsList = document.createElement("ul");
@@ -895,6 +906,7 @@
               bondLevel.setCustomValidity("");
             }
             localStorage.setItem(BOND_LEVELS_KEY, JSON.stringify(neighborBondLevels));
+            render();
           });
           row.append(checkbox, label, bondLevelControl);
           neighborsList.append(row);

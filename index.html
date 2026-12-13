@@ -57,6 +57,15 @@
       line-height: 1.6;
     }
 
+    .reset-timing {
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .reset-countdown { font-variant-numeric: tabular-nums; }
+
     .profile-controls {
       display: flex;
       gap: 10px;
@@ -525,7 +534,10 @@
   <main>
     <p class="eyebrow">A fresh start, every day</p>
     <h1 id="page-title">Dailies</h1>
-    <p class="reset-note">Reset at 6am</p>
+    <p class="reset-note reset-timing">
+      <span>Resets at 6am</span>
+      <span id="reset-countdown" class="reset-countdown" aria-live="off"></span>
+    </p>
     <div class="profile-controls">
       <label class="visually-hidden" for="profile-select">Choose a person's checklist</label>
       <select class="profile-select" id="profile-select" aria-label="Choose a person's checklist"></select>
@@ -751,6 +763,7 @@
       const collapseDailyPanelButton = document.querySelector("#collapse-daily-panel");
       const collapseNeighborPanelButton = document.querySelector("#collapse-neighbor-panel");
       const pageTitleElement = document.querySelector("#page-title");
+      const resetCountdownElement = document.querySelector("#reset-countdown");
       const profileSelect = document.querySelector("#profile-select");
       const profileNameInput = document.querySelector("#profile-name");
       const addProfileButton = document.querySelector("#add-profile");
@@ -780,6 +793,18 @@
         const adjusted = new Date(date);
         adjusted.setHours(adjusted.getHours() - 6);
         return `${adjusted.getFullYear()}-${String(adjusted.getMonth() + 1).padStart(2, "0")}-${String(adjusted.getDate()).padStart(2, "0")}`;
+      }
+
+      function updateCountdown() {
+        const now = new Date();
+        const nextReset = new Date(now);
+        nextReset.setHours(6, 0, 0, 0);
+        if (nextReset <= now) nextReset.setDate(nextReset.getDate() + 1);
+        const secondsRemaining = Math.ceil((nextReset.getTime() - now.getTime()) / 1000);
+        const hours = Math.floor(secondsRemaining / 3600);
+        const minutes = Math.floor((secondsRemaining % 3600) / 60);
+        const seconds = secondsRemaining % 60;
+        resetCountdownElement.textContent = `in ${hours}h ${minutes}m ${seconds}s`;
       }
 
       function createProfile(name = "") {
@@ -1333,9 +1358,15 @@
       }
 
       document.addEventListener("visibilitychange", () => {
-        if (!document.hidden) render();
+        if (!document.hidden) {
+          render();
+          updateCountdown();
+        }
       });
-      window.addEventListener("focus", () => render());
+      window.addEventListener("focus", () => {
+        render();
+        updateCountdown();
+      });
 
       for (const section of SECTIONS) {
         const option = document.createElement("option");
@@ -1346,6 +1377,8 @@
 
       activateProfile(activeProfile);
       render();
+      updateCountdown();
+      window.setInterval(updateCountdown, 1000);
       scheduleReset();
     })();
   </script>

@@ -134,6 +134,26 @@
       padding: 8px 24px;
     }
 
+    .panel-collapse-actions {
+      display: flex;
+      justify-content: flex-end;
+      padding: 0 24px 16px;
+    }
+
+    .panel-collapse-button {
+      padding: 7px 10px;
+      border: 1px solid #dfe1da;
+      border-radius: 9px;
+      background: #fff;
+      color: #555b53;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .panel-collapse-button:hover { background: #f4f3ef; }
+
     .section {
       border-bottom: 1px solid var(--line);
     }
@@ -470,6 +490,7 @@
     @media (max-width: 480px) {
       body { padding: 32px 15px; }
       .card-head { padding: 19px 18px; }
+      .panel-collapse-actions { padding-right: 18px; padding-left: 18px; }
       .sections { padding-right: 18px; padding-left: 18px; }
       .add-form { padding: 15px 18px 18px; }
     }
@@ -482,7 +503,7 @@
     <p class="reset-note">Reset at 6am</p>
 
     <section class="card" aria-label="Daily checklist">
-      <details class="daily-panel collapsible-panel" open>
+      <details class="daily-panel collapsible-panel" id="daily-panel" open>
         <summary class="card-head">
           <div>
             <p class="date" id="today"></p>
@@ -499,10 +520,13 @@
           <select class="section-select" id="new-section" name="section"></select>
           <button class="add-button" type="submit">Add item</button>
         </form>
+        <div class="panel-collapse-actions">
+          <button class="panel-collapse-button" id="collapse-daily-panel" type="button">Collapse category</button>
+        </div>
       </details>
     </section>
     <section class="card neighbor-card" aria-label="Neighbors settled">
-      <details class="neighbor-panel collapsible-panel" open>
+      <details class="neighbor-panel collapsible-panel" id="neighbor-panel" open>
         <summary class="card-head">
           <div>
             <p class="date">Neighbors settled</p>
@@ -511,6 +535,9 @@
           <span class="count" id="neighbors-count" aria-live="polite"></span>
         </summary>
         <div class="sections" id="neighbors"></div>
+        <div class="panel-collapse-actions">
+          <button class="panel-collapse-button" id="collapse-neighbor-panel" type="button">Collapse category</button>
+        </div>
       </details>
     </section>
     <p class="footnote">Your checklist is saved in this browser on this device.</p>
@@ -685,6 +712,10 @@
       const SECTION_NOTES = {
         Neighbor: "Up to 11 neighbors total. Some special activities are locked behind bond level."
       };
+      const dailyPanel = document.querySelector("#daily-panel");
+      const neighborPanel = document.querySelector("#neighbor-panel");
+      const collapseDailyPanelButton = document.querySelector("#collapse-daily-panel");
+      const collapseNeighborPanelButton = document.querySelector("#collapse-neighbor-panel");
       const itemsElement = document.querySelector("#items");
       const neighborsElement = document.querySelector("#neighbors");
       const todayElement = document.querySelector("#today");
@@ -698,6 +729,13 @@
         weekday: "long",
         month: "long",
         day: "numeric"
+      });
+
+      collapseDailyPanelButton.addEventListener("click", () => {
+        dailyPanel.open = false;
+      });
+      collapseNeighborPanelButton.addEventListener("click", () => {
+        neighborPanel.open = false;
       });
 
       function checklistDate(date = new Date()) {

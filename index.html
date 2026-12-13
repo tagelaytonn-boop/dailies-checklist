@@ -283,6 +283,7 @@
     }
 
     .item.is-done > label { color: #8a8e87; text-decoration: line-through; }
+    .neighbor-item.is-done > label { text-decoration: none; }
 
     .skip {
       flex: 0 0 auto;
@@ -704,7 +705,7 @@
           const bondLevel = document.createElement("input");
           const done = settledNeighbors.includes(name);
 
-          row.className = done ? "item is-done" : "item";
+          row.className = done ? "item neighbor-item is-done" : "item neighbor-item";
           checkbox.type = "checkbox";
           checkbox.id = `neighbor-${index}`;
           checkbox.checked = done;

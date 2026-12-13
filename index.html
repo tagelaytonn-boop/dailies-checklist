@@ -226,6 +226,20 @@
 
     .item.is-done label { color: #8a8e87; text-decoration: line-through; }
 
+    .skip {
+      flex: 0 0 auto;
+      padding: 7px 10px;
+      border: 1px solid #dfe1da;
+      border-radius: 9px;
+      background: #fff;
+      color: #555b53;
+      font: inherit;
+      font-size: .78rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .skip:hover { border-color: #b7c8b7; background: #f4f7f2; color: var(--green-dark); }
+
     .remove {
       width: 36px;
       height: 36px;
@@ -238,7 +252,7 @@
       cursor: pointer;
     }
     .remove:hover { background: #f4f3ef; color: #a13d34; }
-    .remove:focus-visible, input:focus-visible, button:focus-visible, .add-input:focus-visible {
+    .remove:focus-visible, .skip:focus-visible, input:focus-visible, button:focus-visible, .add-input:focus-visible {
       outline: 3px solid #a7c7aa;
       outline-offset: 2px;
     }
@@ -511,6 +525,7 @@
             const row = document.createElement("li");
             const checkbox = document.createElement("input");
             const label = document.createElement("label");
+            const skip = document.createElement("button");
             const remove = document.createElement("button");
             const done = checked.includes(item.id);
 
@@ -521,6 +536,10 @@
             checkbox.setAttribute("aria-label", item.text);
             label.htmlFor = checkbox.id;
             label.textContent = item.text;
+            skip.className = "skip";
+            skip.type = "button";
+            skip.textContent = "Skip";
+            skip.setAttribute("aria-label", `Skip ${item.text}`);
             remove.className = "remove";
             remove.type = "button";
             remove.textContent = "×";
@@ -533,6 +552,13 @@
               saveProgress();
               render();
             });
+            skip.addEventListener("click", () => {
+              if (!checked.includes(item.id)) {
+                checked = [...checked, item.id];
+                saveProgress();
+                render();
+              }
+            });
             remove.addEventListener("click", () => {
               items = items.filter(candidate => candidate.id !== item.id);
               checked = checked.filter(id => id !== item.id);
@@ -541,7 +567,7 @@
               render();
             });
 
-            row.append(checkbox, label, remove);
+            row.append(checkbox, label, skip, remove);
             content.append(row);
           }
 

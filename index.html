@@ -582,6 +582,7 @@
           const isYunguoCrops = name === "Yunguo" && action === "activity";
           const isIsakiBrawl = name === "Isaki" && action === "activity";
           const isDorjelangHat = name === "Dorjelang" && action === "activity";
+          const isMsafiriExpedition = name === "Msafiri" && action === "activity";
           return {
             id: isYunguoCrops
               ? "neighbor-daily-1-crops"
@@ -589,6 +590,8 @@
                 ? "neighbor-daily-2-brawl"
                 : isDorjelangHat
                   ? "neighbor-daily-3-hat"
+                  : isMsafiriExpedition
+                    ? "neighbor-daily-5-expedition"
                 : `neighbor-daily-${index + 1}-${action}`,
             section: "Neighbor",
             text: isYunguoCrops
@@ -597,12 +600,16 @@
                 ? "Epic Beetle Brawl"
                 : isDorjelangHat
                   ? "Hat Maker's Lucky Hat"
+                  : isMsafiriExpedition
+                    ? "Special Co-op Expedition"
                 : defaultText,
             neighborName: name,
             ...(isYunguoCrops || isIsakiBrawl
               ? { requiredBondLevel: 8 }
               : isDorjelangHat
                 ? { requiredBondLevel: 2 }
+                : isMsafiriExpedition
+                  ? { requiredBondLevel: 5 }
                 : {})
           };
         })
@@ -616,6 +623,7 @@
       const YUNGUO_CROPS_MIGRATION_KEY = "daily-checklist:v1:migration:yunguo-crops";
       const ISAKI_BRAWL_MIGRATION_KEY = "daily-checklist:v1:migration:isaki-brawl";
       const DORJELANG_HAT_MIGRATION_KEY = "daily-checklist:v1:migration:dorjelang-hat";
+      const MSAFIRI_EXPEDITION_MIGRATION_KEY = "daily-checklist:v1:migration:msafiri-expedition";
       const DEFAULT_CHECKLIST_ITEMS = [
         ...DEFAULT_ITEMS.filter(item => !LEGACY_NEIGHBOR_TASKS.has(item.id)),
         ...DAILY_NEIGHBOR_ITEMS
@@ -651,6 +659,7 @@
           localStorage.setItem(YUNGUO_CROPS_MIGRATION_KEY, "true");
           localStorage.setItem(ISAKI_BRAWL_MIGRATION_KEY, "true");
           localStorage.setItem(DORJELANG_HAT_MIGRATION_KEY, "true");
+          localStorage.setItem(MSAFIRI_EXPEDITION_MIGRATION_KEY, "true");
           return [...DEFAULT_CHECKLIST_ITEMS];
         }
         const stored = JSON.parse(raw);
@@ -667,6 +676,8 @@
               ? "neighbor-daily-2-brawl"
               : item.id === "neighbor-daily-3-activity"
                 ? "neighbor-daily-3-hat"
+                : item.id === "neighbor-daily-5-activity"
+                  ? "neighbor-daily-5-expedition"
                 : item.id === "neighbor-daily-1-activity"
                   ? "neighbor-daily-1-crops"
                   : item.id,
@@ -674,6 +685,8 @@
               ? "Epic Beetle Brawl"
               : item.id === "neighbor-daily-3-activity"
                 ? "Hat Maker's Lucky Hat"
+                : item.id === "neighbor-daily-5-activity"
+                  ? "Special Co-op Expedition"
                 : item.id === "neighbor-daily-1-activity"
                   ? "Yunguo's Crops"
                   : item.text,
@@ -681,6 +694,8 @@
               ? 8
               : item.id === "neighbor-daily-3-activity"
                 ? 2
+                : item.id === "neighbor-daily-5-activity"
+                  ? 5
                 : item.id === "neighbor-daily-1-activity"
                   ? 8
                   : item.requiredBondLevel,
@@ -703,6 +718,10 @@
         if (localStorage.getItem(DORJELANG_HAT_MIGRATION_KEY) !== "true") {
           localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
           localStorage.setItem(DORJELANG_HAT_MIGRATION_KEY, "true");
+        }
+        if (localStorage.getItem(MSAFIRI_EXPEDITION_MIGRATION_KEY) !== "true") {
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(MSAFIRI_EXPEDITION_MIGRATION_KEY, "true");
         }
         return loadedItems;
       }

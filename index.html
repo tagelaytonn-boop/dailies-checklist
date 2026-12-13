@@ -926,8 +926,11 @@
 
           dropdown.className = "section";
           dropdown.dataset.section = section;
-          dropdown.open = expandedSections.has(section);
-          if (isComplete) dropdown.classList.add("is-complete");
+          if (isComplete) {
+            dropdown.classList.add("is-complete");
+            expandedSections.delete(section);
+          }
+          dropdown.open = !isComplete && expandedSections.has(section);
           titleBlock.className = "section-title-block";
           titleLine.className = "section-title-line";
           title.textContent = section;

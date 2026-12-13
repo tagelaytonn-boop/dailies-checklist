@@ -373,7 +373,8 @@
         "Cooking",
         "Neighbor",
         "Galactic Bazaar",
-        "Co-op"
+        "Co-op",
+        "Neighbors settled"
       ];
       const DEFAULT_ITEMS = [
         ["Most Important", "Story"],
@@ -404,7 +405,17 @@
         ["Co-op", "Leave welcome gift"],
         ["Co-op", "Pick up welcome gift as an alt"],
         ["Co-op", "Leave visitor gifts as an alt"],
-        ["Co-op", "Have alts water your hybrid flower parents (x/4)"]
+        ["Co-op", "Have alts water your hybrid flower parents (x/4)"],
+        ["Neighbors settled", "Yunguo"],
+        ["Neighbors settled", "Isaki"],
+        ["Neighbors settled", "Dorjelang"],
+        ["Neighbors settled", "Manna"],
+        ["Neighbors settled", "Msafiri"],
+        ["Neighbors settled", "Harpeno"],
+        ["Neighbors settled", "Tika"],
+        ["Neighbors settled", "Heyu"],
+        ["Neighbors settled", "Medowlyn"],
+        ["Neighbors settled", "Rebella"]
       ].map(([section, text], index) => ({
         id: `daily-${index + 1}`,
         section,
@@ -436,7 +447,7 @@
         const raw = localStorage.getItem(ITEMS_KEY);
         if (raw === null) return [...DEFAULT_ITEMS];
         const stored = JSON.parse(raw);
-        return Array.isArray(stored)
+        const loadedItems = Array.isArray(stored)
           ? stored
             .filter(item => item && typeof item.id === "string" && typeof item.text === "string")
             .map(item => ({
@@ -444,6 +455,16 @@
               section: SECTIONS.includes(item.section) ? item.section : "Most Important"
             }))
           : [];
+        const migrationKey = "daily-checklist:v1:migration:neighbors-settled";
+        if (localStorage.getItem(migrationKey) !== "true") {
+          const itemIds = new Set(loadedItems.map(item => item.id));
+          loadedItems.push(...DEFAULT_ITEMS.filter(item =>
+            item.section === "Neighbors settled" && !itemIds.has(item.id)
+          ));
+          localStorage.setItem(ITEMS_KEY, JSON.stringify(loadedItems));
+          localStorage.setItem(migrationKey, "true");
+        }
+        return loadedItems;
       }
 
       let items = loadItems();

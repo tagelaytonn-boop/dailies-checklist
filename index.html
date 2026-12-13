@@ -67,6 +67,33 @@
 
     .neighbor-card { margin-top: 18px; }
 
+    .neighbor-panel > summary {
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .neighbor-panel > summary::-webkit-details-marker { display: none; }
+
+    .neighbor-panel > summary::after {
+      width: 9px;
+      height: 9px;
+      flex: 0 0 auto;
+      border-right: 2px solid var(--green-dark);
+      border-bottom: 2px solid var(--green-dark);
+      content: "";
+      transform: rotate(45deg) translateY(-2px);
+      transition: transform .18s ease;
+    }
+
+    .neighbor-panel[open] > summary::after {
+      transform: rotate(225deg) translate(-2px, -1px);
+    }
+
+    .neighbor-panel > summary:focus-visible {
+      outline: 3px solid #a7c7aa;
+      outline-offset: -5px;
+    }
+
     .card-head {
       display: flex;
       align-items: center;
@@ -349,14 +376,16 @@
       </form>
     </section>
     <section class="card neighbor-card" aria-label="Neighbors settled">
-      <header class="card-head">
-        <div>
-          <p class="date">Neighbors settled</p>
-          <p class="reset-note">Progress is saved and does not reset daily.</p>
-        </div>
-        <span class="count" id="neighbors-count" aria-live="polite"></span>
-      </header>
-      <div class="sections" id="neighbors"></div>
+      <details class="neighbor-panel" open>
+        <summary class="card-head">
+          <div>
+            <p class="date">Neighbors settled</p>
+            <p class="reset-note">Progress is saved and does not reset daily.</p>
+          </div>
+          <span class="count" id="neighbors-count" aria-live="polite"></span>
+        </summary>
+        <div class="sections" id="neighbors"></div>
+      </details>
     </section>
     <p class="footnote">Your checklist is saved in this browser on this device.</p>
   </main>

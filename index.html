@@ -266,6 +266,15 @@
       white-space: nowrap;
     }
 
+    .bond-level-control {
+      display: flex;
+      flex: 0 0 auto;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .item .bond-level-label { flex: 0 0 auto; }
+
     .item label {
       flex: 1;
       overflow-wrap: anywhere;
@@ -690,6 +699,7 @@
           const row = document.createElement("li");
           const checkbox = document.createElement("input");
           const label = document.createElement("label");
+          const bondLevelControl = document.createElement("span");
           const bondLevelLabel = document.createElement("label");
           const bondLevel = document.createElement("input");
           const done = settledNeighbors.includes(name);
@@ -713,6 +723,8 @@
           bondLevel.placeholder = "1–8";
           bondLevel.value = neighborBondLevels[name] ?? "";
           bondLevel.setAttribute("aria-label", `Bond level for ${name} (1 to 8)`);
+          bondLevelControl.className = "bond-level-control";
+          bondLevelControl.append(bondLevelLabel, bondLevel);
 
           function setSettled(isSettled) {
             settledNeighbors = isSettled
@@ -737,7 +749,7 @@
             }
             localStorage.setItem(BOND_LEVELS_KEY, JSON.stringify(neighborBondLevels));
           });
-          row.append(checkbox, label, bondLevelLabel, bondLevel);
+          row.append(checkbox, label, bondLevelControl);
           neighborsList.append(row);
         }
         neighborsElement.append(neighborsList);
